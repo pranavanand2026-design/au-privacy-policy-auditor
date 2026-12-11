@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import ipaddress
+import json
 import os
 import socket
 import time
@@ -124,10 +125,24 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _error_details(response_text: str) -> str:
+    try:
+        body = json.loads(response_text)
+    except ValueError:
+        return response_text[:300] or "no details given."
+    details = body.get("error_details") or body.get("message") or body.get("error")
+    if isinstance(details, list):
+        details = "; ".join(str(d) for d in details)
+    return str(details)[:300]
+
+
 def _friendly(exc: AssessError) -> str:
     """Turn an SDK failure into a sentence a reviewer can act on."""
     cause = exc.__cause__
     status = getattr(cause, "status", None)
+    if status == 400:
+        detail = _error_details(getattr(cause, "response_text", ""))
+        return f"Matilda rejected the request: {detail}"
     if status in (401, 403):
         return "Matilda did not accept the API key. Check it and try again."
     if status == 429 or type(cause).__name__ == "QuotaExceededError":

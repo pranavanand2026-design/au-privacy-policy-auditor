@@ -25,6 +25,9 @@ from .requirements import Requirement
 from .segment import Passage, format_passages
 
 PROMPT_VERSION = "assess_v1"
+# Matilda rejects a message over 50,000 characters (HTTP 400). Leave room for the
+# agent instructions the SDK wraps around the prompt.
+MAX_PROMPT_CHARS = 45_000
 DEFAULT_PURPOSE: AgentPurpose = "general"
 DEFAULT_MAX_RETRIES = 2
 
@@ -63,6 +66,8 @@ class Assessment(BaseModel):
     policy_source: str
     policy_text_sha256: str
     passage_count: int
+    passages_sent: int | None = None
+    truncated: bool = False
     agent_purpose: str
     sdk_version: str
     started_at: str
@@ -96,6 +101,35 @@ def build_prompt(
     )
 
 
+def select_passages(
+    requirement: Requirement, passages: list[Passage], max_chars: int = MAX_PROMPT_CHARS
+) -> tuple[list[Passage], bool]:
+    """Fit the passages into the prompt budget.
+
+    Short policies go in whole. For long ones, passages are ranked by how many of
+    the requirement's keywords they (or their heading) contain, and the best are
+    kept, in their original order and with their original IDs, until the budget
+    is used. Returns the passages and whether any were left out.
+    """
+    budget = max_chars - len(build_prompt(requirement, []))
+    sizes = [len(p.text) + len(p.id) + 5 for p in passages]  # "[P1] " + "\n\n"
+    if sum(sizes) <= budget:
+        return passages, False
+
+    def score(p: Passage) -> int:
+        hay = f" {p.heading or ''} {p.text} ".lower()
+        return sum(hay.count(k) for k in requirement.keywords)
+
+    ranked = sorted(range(len(passages)), key=lambda i: (-score(passages[i]), i))
+    keep: set[int] = set()
+    used = 0
+    for i in ranked:
+        if used + sizes[i] <= budget:
+            keep.add(i)
+            used += sizes[i]
+    return [p for i, p in enumerate(passages) if i in keep], True
+
+
 def make_agent(purpose: AgentPurpose = DEFAULT_PURPOSE) -> Agent:
     return Agent(name="ppauditor", instructions=AGENT_INSTRUCTIONS, purpose=purpose)
 
@@ -110,7 +144,8 @@ async def assess(
     max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> Assessment:
     """Check one requirement. Output that breaks the schema becomes an 'unsure' verdict."""
-    prompt = build_prompt(requirement, passages)
+    sent, truncated = select_passages(requirement, passages)
+    prompt = build_prompt(requirement, sent)
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     t0 = time.monotonic()
 
@@ -147,6 +182,8 @@ async def assess(
         policy_source=snapshot.source,
         policy_text_sha256=snapshot.text_sha256,
         passage_count=len(passages),
+        passages_sent=len(sent),
+        truncated=truncated,
         agent_purpose=purpose,
         sdk_version=metadata.version("matilda-agent-sdk"),
         started_at=started_at,

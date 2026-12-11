@@ -191,3 +191,19 @@ def test_rate_limiter_windows():
 
 def test_healthz(client):
     assert client.get("/healthz").json() == {"status": "ok"}
+
+
+def test_400_error_shows_matilda_details():
+    from matilda_agent_sdk import MatildaAgentRunError
+
+    from ppauditor.assess import AssessError
+    from ppauditor.web import _friendly
+
+    body = (
+        '{"statusCode":400,"error_details":'
+        '["the last message content must be at most 50000 characters"]}'
+    )
+    try:
+        raise AssessError("failed") from MatildaAgentRunError(400, body)
+    except AssessError as exc:
+        assert "at most 50000 characters" in _friendly(exc)

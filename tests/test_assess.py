@@ -211,3 +211,46 @@ def test_sdk_auth_error_raises(retail):
     client = FakeMatilda([httpx.Response(401, text="bad key")] * 2)
     with pytest.raises(AssessError):
         asyncio.run(assess(Runner(client), snap, passages, COMPLAINTS))
+
+
+# --- Long policies ------------------------------------------------------------------
+
+
+def long_policy(sections: int):
+    from ppauditor.ingest import build_snapshot
+
+    filler = "We provide our services to customers across Australia and update this page. " * 6
+    parts = [f"Section {i}\n\n{filler}" for i in range(sections)]
+    parts.insert(sections // 2, "Complaints\n\nTo complain about a breach, email the OAIC team.")
+    return segment(build_snapshot("\n\n".join(parts).encode(), "long.txt", "txt"))
+
+
+def test_short_policy_is_sent_whole(retail):
+    from ppauditor.assess import select_passages
+
+    _, passages = retail
+    sent, truncated = select_passages(COMPLAINTS, passages)
+    assert sent == passages and truncated is False
+
+
+def test_long_policy_keeps_relevant_passages_within_budget():
+    from ppauditor.assess import MAX_PROMPT_CHARS, select_passages
+
+    passages = long_policy(200)
+    sent, truncated = select_passages(COMPLAINTS, passages)
+    assert truncated
+    assert len(build_prompt(COMPLAINTS, sent)) <= MAX_PROMPT_CHARS
+    assert any("To complain about a breach" in p.text for p in sent)
+    ids = [int(p.id[1:]) for p in sent]
+    assert ids == sorted(ids)  # original order and IDs kept
+
+
+def test_assess_records_truncation():
+    from ppauditor.ingest import build_snapshot
+
+    passages = long_policy(200)
+    snap = build_snapshot(b"x", "long.txt", "txt")
+    result = asyncio.run(assess(FakeRunner(GOOD), snap, passages, COMPLAINTS))
+    assert result.truncated is True
+    assert result.passages_sent < result.passage_count
+    assert len(result.prompt) <= 45_000
