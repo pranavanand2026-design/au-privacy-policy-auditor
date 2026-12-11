@@ -2,7 +2,7 @@
 
 Audits Australian privacy policies against the Privacy Act (APP 1.4 and the new automated-decision rules in APP 1.7 to 1.9) using [Matilda](https://maincode.com/). Every verdict quotes the policy text it relies on, unverified claims are flagged as `unsure`, and every run is logged for audit.
 
-> Status: ingest, segmentation and single-requirement assessment working; citation checks next. Not legal advice.
+> Status: ingest, assessment and citation checks working for one requirement at a time; audit log next. Not legal advice.
 
 ## What it checks
 
@@ -54,6 +54,8 @@ Ask Matilda whether a policy meets one requirement. The answer is a verdict (`me
 uv run ppauditor assess tests/fixtures/retail_policy.html -r "1.4(e)" --dry-run   # show the prompt, no API call
 uv run ppauditor assess https://example.com/privacy -r "1.4(e)"                  # calls Matilda
 ```
+
+Every quote is then checked against the passage it cites. A quote must appear word for word (only whitespace, quote-mark and dash styles are forgiven) and in the passage named. If any citation fails, or `met`/`partial` comes with no citation, the verdict is downgraded to `unsure` and flagged for human review instead of being reported.
 
 Each run records the prompt version and hash, the policy text hash, the SDK version and token usage. Prompts live in `src/ppauditor/prompts/`. The test suite never calls the live API: it runs the real Matilda SDK against a mocked HTTP layer.
 

@@ -38,6 +38,7 @@ def _cmd_assess(args: argparse.Namespace) -> int:
     import asyncio
 
     from .assess import AssessError, assess, build_prompt
+    from .verify import verify
 
     try:
         requirement = get_requirement(args.requirement)
@@ -72,7 +73,8 @@ def _cmd_assess(args: argparse.Namespace) -> int:
             except AssessError as exc:
                 print(f"error: {exc}", file=sys.stderr)
                 return 1
-        print(result.model_dump_json(indent=2, exclude={"prompt"}))
+        checked = verify(result, passages)
+        print(checked.model_dump_json(indent=2, exclude={"assessment": {"prompt"}}))
         return 0
 
     return asyncio.run(run())
