@@ -2,6 +2,8 @@
 
 A compliance check for Australian privacy policies, built on [Matilda](https://maincode.com/). Paste a link, and in about 15 seconds you see which Privacy Act requirements the policy covers, each backed by the exact sentences that prove it.
 
+**Live demo: [privacy-policy-checker on Cloud Run](https://privacy-policy-checker-kuqoaf5pea-ts.a.run.app)**. Paste any Australian privacy policy link and press Check policy.
+
 ## The problem
 
 Every organisation covered by the Privacy Act has to publish a privacy policy that says specific things: what it collects, why, how people can access or correct their data, how to complain, and whether data goes overseas (APP 1.4). Since 10 December 2026 it also has to explain any automated decisions that significantly affect people (APP 1.7). The OAIC is actively checking: its [2026 privacy sweep](https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/organisations/privacy-sweep-2026) reviewed 60 policies and led to infringement notices.
