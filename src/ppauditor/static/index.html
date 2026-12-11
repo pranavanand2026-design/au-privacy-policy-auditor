@@ -3,335 +3,272 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AU Privacy Policy Auditor</title>
+<title>Privacy Policy Checker</title>
 <style>
   :root {
-    --bg: #f6f6f3; --panel: #ffffff; --ink: #1d1f21; --muted: #5f6368; --line: #e2e2dc;
-    --accent: #1f5f8b; --accent-ink: #ffffff;
-    --met: #1e7a46; --met-bg: #e3f3e8; --partial: #8a5a00; --partial-bg: #fbf0d9;
-    --missing: #a12a2a; --missing-bg: #f8e1e1; --unsure: #4b4f8a; --unsure-bg: #e8e8f6;
-    --hl: #fff1a8; --hl-strong: #ffd54a;
-    --radius: 8px;
+    --bg: #f7f7f4; --panel: #fff; --ink: #1c1e21; --muted: #5f6368; --line: #e3e3dd;
+    --accent: #1f5f8b; --accent-soft: #e8f0f6;
+    --met: #1e7a46; --met-bg: #e4f3e9; --partial: #8a5a00; --partial-bg: #fbf0d8;
+    --missing: #a12a2a; --missing-bg: #f8e2e2; --unsure: #4b4f8a; --unsure-bg: #e9e9f6;
+    --hl: #ffe680;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5; }
-  header { padding: 20px 28px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  header h1 { margin: 0; font-size: 20px; }
-  header p { margin: 4px 0 0; color: var(--muted); max-width: 900px; }
-  .note { font-size: 13px; color: var(--muted); }
-  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 28px; align-items: start; }
-  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
-  .panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
-  form .field { margin-bottom: 16px; }
-  label.block { display: block; font-weight: 600; margin-bottom: 4px; }
-  input[type=url], input[type=password], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
-  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
-  .tabs button { flex: 1; padding: 6px; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; cursor: pointer; font: inherit; }
-  .tabs button[aria-selected=true] { background: var(--panel); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  .reqs label { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
-  .reqs code { font-size: 13px; min-width: 48px; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  button.primary, button.secondary { padding: 9px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
-  button.primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
-  button.secondary { background: var(--panel); color: var(--accent); border: 1px solid var(--accent); }
-  button:disabled { opacity: .55; cursor: progress; }
-  .status { margin-top: 12px; font-size: 14px; }
-  .status.error { color: var(--missing); }
-  .results { display: grid; gap: 20px; }
-  .summary { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .meta { font-size: 13px; color: var(--muted); word-break: break-all; }
-  .chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
-  .chip.met { color: var(--met); background: var(--met-bg); }
-  .chip.partial { color: var(--partial); background: var(--partial-bg); }
-  .chip.missing { color: var(--missing); background: var(--missing-bg); }
-  .chip.unsure { color: var(--unsure); background: var(--unsure-bg); }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-top: 1px solid var(--line); }
-  th { font-size: 13px; color: var(--muted); font-weight: 600; border-top: 0; }
-  tr.result { cursor: pointer; }
-  tr.result:hover td, tr.result.selected td { background: #f1f5f9; }
-  .cites { margin: 6px 0 0; padding: 0; list-style: none; font-size: 14px; }
-  .cites li { margin: 4px 0; }
-  .ok { color: var(--met); font-weight: 600; }
-  .bad { color: var(--missing); font-weight: 600; }
-  .review { color: var(--unsure); font-size: 13px; margin-top: 4px; }
-  .policy { max-height: 70vh; overflow: auto; }
-  .passage { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.55; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .lead { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  .input-row { display: flex; gap: 10px; }
+  .input-row input { flex: 1; min-width: 0; padding: 13px 14px; font: inherit; border: 1px solid #cfcfc8; border-radius: 8px; }
+  button { font: inherit; cursor: pointer; }
+  .go { padding: 0 22px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; white-space: nowrap; }
+  .go:disabled { opacity: .6; cursor: progress; }
+  input:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .alt { margin-top: 14px; font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font-size: inherit; }
+  .sample { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 12px; font-size: 14px; color: var(--ink); }
+  .sample:hover { border-color: var(--accent); color: var(--accent); }
+  .file-name { font-weight: 600; color: var(--ink); }
+  details.settings { margin-top: 16px; font-size: 14px; }
+  details.settings summary { cursor: pointer; color: var(--muted); }
+  details.settings label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  details.settings input, details.settings select { width: 100%; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .status { margin-top: 16px; }
+  .status.error { color: var(--missing); font-weight: 600; }
+  .loading { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .spinner { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  #results { margin-top: 28px; }
+  .headline { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; word-break: break-all; }
+  .items { display: grid; gap: 12px; }
+  .item { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .item.met { border-left-color: var(--met); } .item.partial { border-left-color: var(--partial); }
+  .item.missing { border-left-color: var(--missing); } .item.unsure { border-left-color: var(--unsure); }
+  .item-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .q { font-weight: 600; }
+  .ref { font-size: 13px; color: var(--muted); }
+  .badge { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+  .badge.met { color: var(--met); background: var(--met-bg); } .badge.partial { color: var(--partial); background: var(--partial-bg); }
+  .badge.missing { color: var(--missing); background: var(--missing-bg); } .badge.unsure { color: var(--unsure); background: var(--unsure-bg); }
+  .why { margin: 8px 0 0; }
+  blockquote { margin: 10px 0 0; padding: 8px 12px; background: var(--bg); border-radius: 6px; font-size: 15px; }
+  blockquote .show { margin-left: 6px; font-size: 13px; }
+  .flag { margin-top: 10px; font-size: 14px; color: var(--unsure); }
+  .flag.bad { color: var(--missing); }
+  details.policy { margin-top: 22px; }
+  details.policy summary { cursor: pointer; font-weight: 600; }
+  .policy-text { margin-top: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 18px; max-height: 60vh; overflow: auto; }
+  .passage { display: grid; grid-template-columns: 36px 1fr; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
   .passage:first-child { border-top: 0; }
-  .pid { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding-top: 2px; }
+  .pid { font: 600 12px ui-monospace, Menlo, monospace; color: var(--muted); padding-top: 3px; }
   .ptext { white-space: pre-wrap; }
-  mark { background: var(--hl); border-radius: 2px; padding: 0 1px; }
-  mark.focus { background: var(--hl-strong); }
-  .passage.cited .pid { color: var(--accent); }
-  pre.prompt { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 12px; font-size: 13px; max-height: 50vh; overflow: auto; }
-  .empty { color: var(--muted); }
+  mark { background: var(--hl); border-radius: 2px; }
+  .flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
   [hidden] { display: none !important; }
+  @media (max-width: 560px) { .input-row { flex-direction: column; } .go { padding: 12px; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>AU Privacy Policy Auditor</h1>
-  <p>Checks an Australian privacy policy against APP 1.4 and the automated-decision rules in APP 1.7 (in force from 10 December 2026). Every verdict quotes the policy, every quote is checked in code, and anything that can't be verified is marked <span class="chip unsure">unsure</span> for a person to review.</p>
-  <p class="note">A screening tool, not legal advice. Runs on Matilda by Maincode; an independent project, not affiliated with Maincode.</p>
-</header>
+<div class="wrap">
+  <h1>Privacy Policy Checker</h1>
+  <p class="lead">Checks whether an Australian privacy policy covers what the Privacy Act requires (APP 1.4), including the new automated-decision rules from 10 December 2026. Matilda reads the policy, and every answer quotes the policy so you can check it.</p>
 
-<main>
-  <section class="panel" aria-labelledby="run-heading">
-    <h2 id="run-heading">Run an audit</h2>
-    <form id="form" novalidate>
-      <div class="field">
-        <span class="block" style="font-weight:600">Policy</span>
-        <div class="tabs" role="tablist">
-          <button type="button" role="tab" id="tab-url" aria-selected="true" aria-controls="pane-url">Web address</button>
-          <button type="button" role="tab" id="tab-file" aria-selected="false" aria-controls="pane-file">Upload file</button>
-        </div>
-        <div id="pane-url" role="tabpanel" aria-labelledby="tab-url">
-          <input type="url" id="url" name="url" placeholder="https://example.com.au/privacy" aria-label="Policy web address">
-        </div>
-        <div id="pane-file" role="tabpanel" aria-labelledby="tab-file" hidden>
-          <input type="file" id="file" name="file" accept=".html,.htm,.pdf,.txt,.md" aria-label="Policy file">
-          <div class="note">HTML, PDF or text, up to 10 MB. Samples are in <code>tests/fixtures/</code>.</div>
-        </div>
+  <form class="card" id="form" novalidate>
+    <label for="url" class="hint" style="display:block;margin-bottom:6px">Link to a privacy policy</label>
+    <div class="input-row">
+      <input type="url" id="url" placeholder="https://www.example.com.au/privacy-policy" autocomplete="url">
+      <button type="submit" class="go" id="go">Check policy</button>
+    </div>
+    <div class="alt">
+      <span>or</span>
+      <button type="button" class="link" id="upload-btn">upload a file</button>
+      <input type="file" id="file" accept=".html,.htm,.pdf,.txt" hidden>
+      <span id="file-chosen" hidden>: <span class="file-name" id="file-name"></span> <button type="button" class="link" id="file-clear">remove</button></span>
+      <span>· or try a sample:</span>
+      <span id="samples"></span>
+    </div>
+
+    <details class="settings" id="settings">
+      <summary>Settings</summary>
+      <div id="key-box">
+        <label for="key">Matilda API key</label>
+        <input type="password" id="key" autocomplete="off" placeholder="mc_live_… or mc_sa_…">
+        <div class="hint">Used for this check only and never stored.</div>
       </div>
+      <label for="purpose">Answer style</label>
+      <select id="purpose">
+        <option value="general">Standard (faster)</option>
+        <option value="analysis">Deep analysis (slower)</option>
+      </select>
+    </details>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </form>
 
-      <fieldset class="field reqs" style="border:0;padding:0;margin:0 0 16px">
-        <legend class="block" style="font-weight:600;padding:0">Requirements</legend>
-        <div id="reqs"></div>
-      </fieldset>
-
-      <div class="field">
-        <label class="block" for="key">Matilda API key</label>
-        <input type="password" id="key" name="api_key" autocomplete="off" placeholder="mc_live_…">
-        <div class="note">Only needed to run an audit. Sent with this request only and never stored. Leave blank if the server has <code>MATILDA_API_KEY</code> set.</div>
-      </div>
-
-      <div class="field">
-        <label class="block" for="purpose">Matilda mode</label>
-        <select id="purpose" name="purpose">
-          <option value="general">Standard</option>
-          <option value="analysis">Deep analysis (slower)</option>
-        </select>
-      </div>
-
-      <div class="actions">
-        <button type="button" class="secondary" id="preview">Preview passages</button>
-        <button type="submit" class="primary" id="run">Run audit</button>
-      </div>
-      <div class="note" style="margin-top:6px">Preview is free: it fetches and splits the policy without calling Matilda.</div>
-      <div id="status" class="status" role="status" aria-live="polite"></div>
-    </form>
+  <section id="results" hidden aria-live="polite">
+    <p class="headline" id="headline"></p>
+    <p class="sub" id="sub"></p>
+    <div class="items" id="items"></div>
+    <details class="policy" id="policy-box">
+      <summary>Read the policy text, with quoted parts highlighted</summary>
+      <div class="policy-text" id="policy"></div>
+    </details>
   </section>
 
-  <div class="results">
-    <section class="panel" id="results-panel" hidden aria-labelledby="results-heading">
-      <h2 id="results-heading">Verdicts</h2>
-      <div class="summary" id="summary"></div>
-      <table>
-        <thead><tr><th style="width:150px">Requirement</th><th style="width:90px">Verdict</th><th>Reason and citations</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </section>
-
-    <section class="panel" id="prompt-panel" hidden aria-labelledby="prompt-heading">
-      <h2 id="prompt-heading">Prompt sent to Matilda</h2>
-      <label class="block" for="prompt-req" style="font-weight:400">Requirement</label>
-      <select id="prompt-req" style="max-width:320px;margin-bottom:10px"></select>
-      <pre class="prompt" id="prompt"></pre>
-    </section>
-
-    <section class="panel" aria-labelledby="policy-heading">
-      <h2 id="policy-heading">Policy passages</h2>
-      <div class="meta" id="meta"></div>
-      <div class="policy" id="policy"><p class="empty">Enter a policy and choose Preview passages to see how it is split for citation.</p></div>
-    </section>
-  </div>
-</main>
+  <footer>A screening tool, not legal advice. Runs on Matilda by Maincode; an independent project, not affiliated with Maincode. Answers that can't be backed by an exact quote are marked “Needs a person to check”.</footer>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { mode: "url", requirements: [], passages: [], results: [], selected: null };
-const VERDICT_LABEL = { met: "Met", partial: "Partial", missing: "Missing", unsure: "Unsure" };
-const CHECK_LABEL = {
-  verified: "Verified", wrong_passage: "Quote is in a different passage", not_found: "Quote not found",
-  unknown_passage: "Passage does not exist", too_short: "Quote too short to check",
-};
+const LABEL = { met: "Covered", partial: "Partly covered", missing: "Not covered", unsure: "Needs a person to check" };
+let requirements = [];
+let source = { kind: "url" };
+let passages = [];
 
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") node.className = v; else if (k.startsWith("on")) node.addEventListener(k.slice(2), v); else node.setAttribute(k, v);
+    if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (k === "class") n.className = v; else n.setAttribute(k, v);
   }
-  for (const c of children) if (c !== null && c !== undefined) node.append(c);
-  return node;
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
 }
 
-function setStatus(text, isError = false) {
-  $("status").textContent = text;
-  $("status").className = "status" + (isError ? " error" : "");
+function status(content, error = false) {
+  const s = $("status");
+  s.className = "status" + (error ? " error" : "");
+  s.replaceChildren(...(Array.isArray(content) ? content : [content]));
 }
 
-function busy(on) {
-  $("preview").disabled = on; $("run").disabled = on;
+function chooseFile(file) {
+  source = { kind: "file", file };
+  $("file-name").textContent = file.name;
+  $("file-chosen").hidden = false;
+  $("url").value = "";
+}
+$("upload-btn").onclick = () => $("file").click();
+$("file").onchange = () => { if ($("file").files[0]) chooseFile($("file").files[0]); };
+$("file-clear").onclick = () => { source = { kind: "url" }; $("file").value = ""; $("file-chosen").hidden = true; };
+$("url").oninput = () => { if ($("url").value) { source = { kind: "url" }; $("file-chosen").hidden = true; } };
+
+async function init() {
+  const [cfg, reqs] = await Promise.all([fetch("/api/config").then((r) => r.json()), fetch("/api/requirements").then((r) => r.json())]);
+  requirements = reqs;
+  if (cfg.has_server_key) $("key-box").hidden = true;
+  else $("settings").open = true;
+  for (const s of cfg.samples) {
+    $("samples").append(el("button", { type: "button", class: "sample", title: s.note, onclick: () => run({ kind: "sample", id: s.id, name: s.name }) }, s.name), " ");
+  }
 }
 
-function selectTab(mode) {
-  state.mode = mode;
-  $("tab-url").setAttribute("aria-selected", mode === "url");
-  $("tab-file").setAttribute("aria-selected", mode === "file");
-  $("pane-url").hidden = mode !== "url";
-  $("pane-file").hidden = mode !== "file";
-}
-$("tab-url").onclick = () => selectTab("url");
-$("tab-file").onclick = () => selectTab("file");
-
-function policyForm() {
+function buildForm(src) {
   const fd = new FormData();
-  if (state.mode === "file") {
-    const f = $("file").files[0];
-    if (!f) throw new Error("Choose a file to upload.");
-    fd.append("file", f);
-  } else {
+  if (src.kind === "sample") {
+    fd.append("sample", src.id);
+    $("url").value = "";
+  }
+  else if (src.kind === "file") fd.append("file", src.file);
+  else {
     const url = $("url").value.trim();
-    if (!url) throw new Error("Enter the policy's web address.");
+    if (!url) throw new Error("Paste a link to a privacy policy, upload a file, or try a sample.");
+    if (!/^https?:\/\//i.test(url)) throw new Error("The link should start with https://");
     fd.append("url", url);
   }
+  fd.append("requirements", "all");
+  fd.append("purpose", $("purpose").value);
+  const key = $("key").value.trim();
+  if (key) fd.append("api_key", key);
   return fd;
 }
 
-async function post(path, fd) {
-  const resp = await fetch(path, { method: "POST", body: fd });
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail;
-    throw new Error(detail || `Request failed (${resp.status})`);
+async function run(src) {
+  let fd;
+  try { fd = buildForm(src); } catch (e) { status(e.message, true); return; }
+  $("go").disabled = true;
+  $("results").hidden = true;
+  status([el("div", { class: "loading" }, el("span", { class: "spinner", "aria-hidden": "true" }), `Matilda is reading the policy and checking ${requirements.length} requirements. This usually takes 10 to 30 seconds.`)]);
+  try {
+    const resp = await fetch("/api/audit", { method: "POST", body: fd });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const d = Array.isArray(data.detail) ? data.detail.map((x) => x.msg).join("; ") : data.detail;
+      throw new Error(d || `Something went wrong (${resp.status}).`);
+    }
+    render(data);
+    status("");
+    $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $("go").disabled = false;
   }
-  return data;
+}
+$("form").onsubmit = (e) => { e.preventDefault(); run(source.kind === "file" ? source : { kind: "url" }); };
+
+function showInPolicy(pid) {
+  $("policy-box").open = true;
+  const node = $(`passage-${pid}`);
+  if (!node) return;
+  node.scrollIntoView({ behavior: "smooth", block: "center" });
+  node.classList.remove("flash"); void node.offsetWidth; node.classList.add("flash");
 }
 
-function chosenRequirements() {
-  return [...document.querySelectorAll("#reqs input:checked")].map((i) => i.value);
-}
+function render(data) {
+  passages = data.passages;
+  const n = data.results.length;
+  const covered = data.results.filter((r) => r.final_verdict === "met").length;
+  const counts = {};
+  data.results.forEach((r) => { counts[r.final_verdict] = (counts[r.final_verdict] || 0) + 1; });
+  $("headline").textContent = `${covered} of ${n} requirements fully covered`;
+  const parts = ["partial", "missing", "unsure"].filter((k) => counts[k]).map((k) => `${counts[k]} ${LABEL[k].toLowerCase()}`);
+  $("sub").textContent = (parts.length ? parts.join(" · ") + " · " : "") + `Checked ${data.snapshot.source}`;
 
-async function loadRequirements() {
-  state.requirements = await (await fetch("/api/requirements")).json();
-  for (const r of state.requirements) {
-    $("reqs").append(el("label", {}, el("input", { type: "checkbox", value: r.id, checked: "" }), el("code", {}, r.id), r.title));
-    $("prompt-req").append(el("option", { value: r.id }, `${r.id} ${r.title}`));
-  }
-}
+  const order = { missing: 0, unsure: 1, partial: 2, met: 3 };
+  const results = [...data.results].sort((a, b) => order[a.final_verdict] - order[b.final_verdict]);
+  $("items").replaceChildren(...results.map((r) => {
+    const req = requirements.find((q) => q.id === r.assessment.requirement_id) || {};
+    const v = r.final_verdict;
+    const quotes = r.checks.filter((c) => c.status === "verified").map((c) =>
+      el("blockquote", {}, `“${c.quote.trim().replace(/^["“]|["”]$/g, "")}”`,
+        el("button", { type: "button", class: "link show", onclick: () => showInPolicy(c.found_in) }, "show in policy")));
+    const failed = r.checks.filter((c) => c.status !== "verified");
+    let flag = null;
+    if (r.downgraded && failed.length) {
+      flag = el("div", { class: "flag bad" }, `Matilda said “${LABEL[r.assessment.verdict.verdict].toLowerCase()}”, but ${failed.length === 1 ? "one quote it gave was" : failed.length + " quotes it gave were"} not found in the policy, so this answer was not trusted.`);
+    } else if (r.downgraded) {
+      flag = el("div", { class: "flag bad" }, `Matilda said “${LABEL[r.assessment.verdict.verdict].toLowerCase()}” without quoting the policy, so this answer was not trusted.`);
+    } else if (v === "unsure") {
+      flag = el("div", { class: "flag" }, "Matilda wasn't sure. A person should read the policy for this one.");
+    }
+    return el("article", { class: `item ${v}` },
+      el("div", { class: "item-head" },
+        el("div", {}, el("div", { class: "q" }, req.question || req.title), el("div", { class: "ref" }, `APP ${req.id} · ${req.title}`)),
+        el("span", { class: `badge ${v}` }, LABEL[v])),
+      el("p", { class: "why" }, r.assessment.verdict.reason),
+      ...quotes, flag);
+  }));
 
-function renderMeta(snapshot) {
-  $("meta").textContent = `${snapshot.source} · ${snapshot.content_type.toUpperCase()} · fetched ${snapshot.fetched_at} · SHA-256 ${snapshot.text_sha256.slice(0, 16)}…`;
-}
-
-function highlightsFor(passage) {
-  const ranges = [];
-  const results = state.selected === null ? state.results : [state.results[state.selected]];
-  for (const r of results) for (const c of r.checks) {
-    if (c.status === "verified" && c.found_in === passage.id) ranges.push({ start: c.start - passage.start, end: c.end - passage.start, focus: state.selected !== null });
-  }
-  return ranges.sort((a, b) => a.start - b.start);
-}
-
-function renderPolicy() {
   const box = $("policy");
-  box.replaceChildren();
-  for (const p of state.passages) {
+  box.replaceChildren(...passages.map((p) => {
+    const ranges = [];
+    for (const r of data.results) for (const c of r.checks) if (c.status === "verified" && c.found_in === p.id) ranges.push([c.start - p.start, c.end - p.start]);
+    ranges.sort((a, b) => a[0] - b[0]);
     const text = el("div", { class: "ptext" });
     let pos = 0;
-    for (const h of highlightsFor(p)) {
-      if (h.start < pos) continue;
-      text.append(p.text.slice(pos, h.start), el("mark", { class: h.focus ? "focus" : "" }, p.text.slice(h.start, h.end)));
-      pos = h.end;
-    }
+    for (const [s, e] of ranges) { if (s < pos) continue; text.append(p.text.slice(pos, s), el("mark", {}, p.text.slice(s, e))); pos = e; }
     text.append(p.text.slice(pos));
-    const cited = pos > 0;
-    box.append(el("div", { class: "passage" + (cited ? " cited" : ""), id: `passage-${p.id}` }, el("div", { class: "pid" }, p.id), text));
-  }
+    return el("div", { class: "passage", id: `passage-${p.id}` }, el("div", { class: "pid" }, p.id), text);
+  }));
+  $("policy-box").open = false;
+  $("results").hidden = false;
 }
 
-function renderResults(data) {
-  const counts = { met: 0, partial: 0, missing: 0, unsure: 0 };
-  data.results.forEach((r) => counts[r.final_verdict]++);
-  $("summary").replaceChildren(
-    ...Object.entries(counts).filter(([, n]) => n).map(([v, n]) => el("span", { class: `chip ${v}` }, `${n} ${VERDICT_LABEL[v].toLowerCase()}`)),
-    el("span", { class: "meta" }, data.needs_review ? `${data.needs_review} ${data.needs_review === 1 ? "needs" : "need"} human review` : "Every verdict's citations verified"),
-  );
-  const rows = $("rows");
-  rows.replaceChildren();
-  data.results.forEach((r, i) => {
-    const req = state.requirements.find((q) => q.id === r.assessment.requirement_id);
-    const cites = el("ul", { class: "cites" });
-    for (const c of r.checks) {
-      cites.append(el("li", {},
-        el("span", { class: c.status === "verified" ? "ok" : "bad" }, c.status === "verified" ? "✓ " : "✗ "),
-        el("code", {}, c.passage_id), " “", c.quote, "”",
-        c.status === "verified" ? null : el("span", { class: "bad" }, ` · ${CHECK_LABEL[c.status]}${c.found_in ? " (" + c.found_in + ")" : ""}`)));
-    }
-    const original = r.assessment.verdict.verdict;
-    const cell = el("td", {}, r.assessment.verdict.reason, r.checks.length ? cites : null,
-      r.needs_review ? el("div", { class: "review" }, `Needs review: ${r.review_reason}${r.downgraded ? ` Matilda said “${original}”.` : ""}`) : null);
-    const row = el("tr", { class: "result", tabindex: "0", "aria-label": `Show citations for ${r.assessment.requirement_id}` },
-      el("td", {}, el("code", {}, r.assessment.requirement_id), el("div", { class: "note" }, req ? req.title : "")),
-      el("td", {}, el("span", { class: `chip ${r.final_verdict}` }, VERDICT_LABEL[r.final_verdict])),
-      cell);
-    const choose = () => {
-      state.selected = state.selected === i ? null : i;
-      document.querySelectorAll("tr.result").forEach((tr, j) => tr.classList.toggle("selected", j === state.selected));
-      renderPolicy();
-      const first = r.checks.find((c) => c.status === "verified");
-      if (state.selected !== null && first) $(`passage-${first.found_in}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    };
-    row.addEventListener("click", choose);
-    row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
-    rows.append(row);
-  });
-  $("results-panel").hidden = false;
-}
-
-async function showPrompt() {
-  try {
-    const fd = policyForm();
-    fd.append("requirement", $("prompt-req").value);
-    $("prompt").textContent = (await post("/api/prompt", fd)).prompt;
-  } catch (e) { $("prompt").textContent = e.message; }
-}
-$("prompt-req").onchange = showPrompt;
-
-$("preview").onclick = async () => {
-  busy(true); setStatus("Fetching and splitting the policy…");
-  try {
-    const data = await post("/api/ingest", policyForm());
-    state.passages = data.passages; state.results = []; state.selected = null;
-    renderMeta(data.snapshot); renderPolicy();
-    $("results-panel").hidden = true; $("prompt-panel").hidden = false;
-    await showPrompt();
-    setStatus(`Split into ${data.passages.length} passages. No Matilda call was made.`);
-  } catch (e) { setStatus(e.message, true); } finally { busy(false); }
-};
-
-$("form").onsubmit = async (event) => {
-  event.preventDefault();
-  const reqs = chosenRequirements();
-  if (!reqs.length) { setStatus("Choose at least one requirement.", true); return; }
-  busy(true); setStatus(`Asking Matilda about ${reqs.length} requirement${reqs.length > 1 ? "s" : ""}…`);
-  try {
-    const fd = policyForm();
-    fd.append("requirements", reqs.join(","));
-    fd.append("purpose", $("purpose").value);
-    if ($("key").value.trim()) fd.append("api_key", $("key").value.trim());
-    const data = await post("/api/audit", fd);
-    state.passages = data.passages; state.results = data.results; state.selected = null;
-    renderMeta(data.snapshot); renderResults(data); renderPolicy();
-    $("prompt-panel").hidden = true;
-    setStatus("Done. Select a row to highlight its quotes in the policy.");
-  } catch (e) { setStatus(e.message, true); } finally { busy(false); }
-};
-
-loadRequirements().catch(() => setStatus("Could not load the requirement list.", true));
+init().catch(() => status("Could not load the page settings. Is the server running?", true));
 </script>
 </body>
 </html>

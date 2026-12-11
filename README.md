@@ -2,7 +2,7 @@
 
 Checks Australian privacy policies against the Privacy Act (APP 1.4, and the automated-decision rules in APP 1.7 to 1.9) using [Matilda](https://maincode.com/). Every verdict quotes the policy text it relies on, every quote is checked in code, and anything that can't be verified becomes `unsure` and goes to a person for review.
 
-> Status: working end to end for all 8 requirements, in the web interface and the CLI. The audit log, evaluation set and reports are planned (see [Architecture](#architecture)). Not legal advice.
+> Status: working end to end against the live Matilda API for all 8 requirements, in the web interface and the CLI. The audit log, evaluation set and reports are planned (see [Architecture](#architecture)). Not legal advice.
 
 ## Run it
 
@@ -10,15 +10,13 @@ Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
+cp .env.example .env          # add your Matilda API key (mc_live_... or mc_sa_...)
 uv run ppauditor serve        # open http://127.0.0.1:8000
 ```
 
-In the page, enter a policy URL or upload a file (samples are in `tests/fixtures/`).
+Then paste a link to a privacy policy and press **Check policy**, or upload a file, or select one of the three sample policies. Matilda checks all 8 requirements in about 10 to 20 seconds. Each answer is a plain question ("Does it say how to complain?"), a result (Covered, Partly covered, Not covered, or Needs a person to check), a one-line reason, and the quotes it relied on. "Show in policy" jumps to the highlighted text.
 
-- **Preview passages** is free. It fetches the policy, splits it into numbered passages, and shows the exact prompt Matilda would get.
-- **Run audit** needs a Matilda API key, entered in the page or set as `MATILDA_API_KEY`. It checks the chosen requirements in parallel, then shows each verdict and its citations. Select a row to highlight the quoted text in the policy. Verdicts that failed verification are marked for review, along with what Matilda originally said.
-
-A key typed into the page is used for that request only. It is never logged or stored. The API is documented at `/api/docs`.
+With no key in `.env`, the page asks for one under Settings. A key typed there is used for that check only and never stored. The JSON API is documented at `/api/docs`.
 
 To create a key (opens a device login):
 
@@ -90,7 +88,7 @@ Dashed boxes are planned and not built yet.
 | Segment | [`segment.py`](src/ppauditor/segment.py) | Splits text into passages that are exact slices of the snapshot. Headings stay with their paragraph, and lists stay with their lead-in. | Built |
 | Assess | [`assess.py`](src/ppauditor/assess.py) | Sends one requirement and all passages to Matilda via `Runner.run_object`, with a pydantic schema sent as `responseSchema`. Uses SDK retries for 429, 5xx and timeouts. Off-schema output becomes `unsure`. | Built |
 | Verify | [`verify.py`](src/ppauditor/verify.py) | Checks each quote word for word in the cited passage. Any failure, or `met`/`partial` with no quote, downgrades the verdict to `unsure`. | Built |
-| Interfaces | [`web.py`](src/ppauditor/web.py), [`cli.py`](src/ppauditor/cli.py) | FastAPI JSON API and a one-page UI with highlighted citations, plus `ppauditor ingest / assess / serve`. | Built |
+| Interfaces | [`web.py`](src/ppauditor/web.py), [`cli.py`](src/ppauditor/cli.py) | FastAPI JSON API and a one-page UI (one box, one button, bundled samples, highlighted quotes), plus `ppauditor ingest / assess / serve`. | Built |
 | Audit log | `audit.py` | Stores every run in SQLite: document hash, prompt version, raw response, verification results, and reviewer overrides with name and time. Reports can be reproduced and diffed. | Planned |
 | Review queue | `review.py` | Lists `unsure` verdicts for a person to confirm or override, and records the decision. | Planned (the queue is computed in `verify.py` today) |
 | Evaluation | `eval/` | Runs 25 to 30 hand-labelled policies and reports per-requirement accuracy, citation validity, unsupported-verdict rate, abstention, run-to-run stability and cost. Compares plain prompting with the full workflow. | Planned |

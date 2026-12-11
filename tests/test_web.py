@@ -48,7 +48,7 @@ def client():
         seen_keys.append(key)
         yield FakeRunner()
 
-    app = create_app(runner_factory=factory, url_guard=lambda url: None)
+    app = create_app(runner_factory=factory, url_guard=lambda url: None, load_env=False)
     test_client = TestClient(app)
     test_client.seen_keys = seen_keys
     return test_client
@@ -62,7 +62,7 @@ def upload(name="retail_policy.html"):
 def test_index_page(client):
     resp = client.get("/")
     assert resp.status_code == 200
-    assert "AU Privacy Policy Auditor" in resp.text
+    assert "Privacy Policy Checker" in resp.text
 
 
 def test_requirements(client):
@@ -79,7 +79,7 @@ def test_ingest_upload(client):
 def test_ingest_needs_input(client):
     resp = client.post("/api/ingest", data={})
     assert resp.status_code == 422
-    assert "URL" in resp.json()["detail"]
+    assert "link" in resp.json()["detail"]
 
 
 def test_prompt_preview(client):
@@ -122,3 +122,28 @@ def test_url_guard_blocks_local_addresses():
     for url in ("http://127.0.0.1/privacy", "http://localhost:8000/", "ftp://example.com"):
         with pytest.raises(IngestError):
             _check_public_url(url)
+
+
+def test_config_lists_samples(client, monkeypatch):
+    monkeypatch.delenv("MATILDA_API_KEY", raising=False)
+    cfg = client.get("/api/config").json()
+    assert cfg["has_server_key"] is False
+    assert {s["id"] for s in cfg["samples"]} == {"retail", "clinic", "gym"}
+
+
+def test_audit_sample_with_server_key(client, monkeypatch):
+    monkeypatch.setenv("MATILDA_API_KEY", "mc_sa_server")
+    data = client.post("/api/audit", data={"sample": "retail"}).json()
+    assert len(data["results"]) == 8  # all requirements by default
+    assert data["snapshot"]["source"] == "sample: retail_policy.html"
+    assert client.seen_keys == ["mc_sa_server"]
+
+
+def test_unknown_sample(client):
+    resp = client.post("/api/audit", data={"sample": "nope", "api_key": "mc_live_x"})
+    assert resp.status_code == 422
+
+
+def test_requirements_have_plain_questions(client):
+    for r in client.get("/api/requirements").json():
+        assert r["question"].endswith("?")

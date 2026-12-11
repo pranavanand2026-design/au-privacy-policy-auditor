@@ -24,3 +24,9 @@ def test_valid_key_loads(monkeypatch):
     settings = load_settings()
     assert settings.api_key == "mc_live_test123"
     assert settings.base_url is None
+
+
+def test_service_account_key_loads(monkeypatch):
+    monkeypatch.setattr("ppauditor.config.load_dotenv", lambda: None)
+    monkeypatch.setenv("MATILDA_API_KEY", "mc_sa_test123")
+    assert load_settings().api_key == "mc_sa_test123"
