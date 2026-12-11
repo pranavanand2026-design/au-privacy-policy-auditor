@@ -2,7 +2,7 @@
 
 Audits Australian privacy policies against the Privacy Act (APP 1.4 and the new automated-decision rules in APP 1.7 to 1.9) using [Matilda](https://maincode.com/). Every verdict quotes the policy text it relies on, unverified claims are flagged as `unsure`, and every run is logged for audit.
 
-> Status: early setup. Not legal advice.
+> Status: ingest and segmentation working; Matilda assessment next. Not legal advice.
 
 ## What it checks
 
@@ -34,6 +34,17 @@ To create an API key (opens a device login):
 ```bash
 uv run matilda-key create-api-key --name ppauditor-dev --scopes api:chat
 ```
+
+## Ingest a policy
+
+Fetch a policy (web page or PDF, or a local file) and split it into numbered passages. Every later verdict cites these IDs.
+
+```bash
+uv run ppauditor ingest https://example.com/privacy --out snapshots/
+uv run ppauditor ingest tests/fixtures/gym_policy.pdf --json
+```
+
+Each snapshot stores the raw file, the extracted text and its SHA-256 hash, so an audit can be re-run on exactly the same text. Fetching respects `robots.txt` unless you pass `--ignore-robots`.
 
 ## Development
 
