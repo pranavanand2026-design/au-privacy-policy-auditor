@@ -16,9 +16,12 @@ A key sent from the page is used for that request only: it is never logged or st
 from __future__ import annotations
 
 import asyncio
+import hmac
 import ipaddress
 import os
 import socket
+import time
+from collections import deque
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from importlib import resources
@@ -27,7 +30,7 @@ from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 
 from .assess import AssessError, ObjectRunner, assess, build_prompt
@@ -75,6 +78,52 @@ def _check_public_url(url: str) -> None:
             raise IngestError("That URL points to a private or local address.")
 
 
+class RateLimiter:
+    """In-memory limits on audits paid for with the server's key.
+
+    One process only, which is all a small demo host runs. Counters reset when
+    the server restarts.
+    """
+
+    def __init__(self, per_ip_per_hour: int, per_day: int, clock=time.monotonic) -> None:
+        self.per_ip_per_hour = per_ip_per_hour
+        self.per_day = per_day
+        self.clock = clock
+        self._by_ip: dict[str, deque[float]] = {}
+        self._all: deque[float] = deque()
+
+    def check(self, ip: str) -> str | None:
+        """Record one audit for `ip`, or return why it is refused."""
+        now = self.clock()
+        hits = self._by_ip.setdefault(ip, deque())
+        while hits and now - hits[0] > 3600:
+            hits.popleft()
+        while self._all and now - self._all[0] > 86400:
+            self._all.popleft()
+        if len(self._all) >= self.per_day:
+            return "This demo has reached its daily limit. Please try again tomorrow."
+        if len(hits) >= self.per_ip_per_hour:
+            return "You've run a lot of checks in the last hour. Please try again later."
+        hits.append(now)
+        self._all.append(now)
+        return None
+
+
+def _client_ip(request: Request) -> str:
+    # Hosts such as Render put the visitor's address first in X-Forwarded-For.
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
 def _friendly(exc: AssessError) -> str:
     """Turn an SDK failure into a sentence a reviewer can act on."""
     cause = exc.__cause__
@@ -102,6 +151,17 @@ def create_app(
     if load_env:
         load_dotenv()
     app = FastAPI(title="AU Privacy Policy Auditor", docs_url="/api/docs", redoc_url=None)
+    limiter = RateLimiter(
+        per_ip_per_hour=_env_int("AUDITS_PER_HOUR_PER_IP", 10),
+        per_day=_env_int("AUDITS_PER_DAY", 200),
+    )
+
+    def access_code() -> str:
+        return os.environ.get("ACCESS_CODE", "").strip()
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
 
     async def load(
         url: str | None, file: UploadFile | None, sample: str | None = None
@@ -136,6 +196,7 @@ def create_app(
     def config() -> dict[str, Any]:
         return {
             "has_server_key": bool(os.environ.get("MATILDA_API_KEY", "").strip()),
+            "requires_access_code": bool(access_code()),
             "samples": [{"id": k, "name": v[1], "note": v[2]} for k, v in SAMPLES.items()],
         }
 
@@ -181,6 +242,7 @@ def create_app(
 
     @app.post("/api/audit")
     async def audit(
+        request: Request,
         requirements: Annotated[
             str, Form(description="Comma-separated requirement IDs, or 'all'")
         ] = "all",
@@ -189,7 +251,11 @@ def create_app(
         file: Annotated[UploadFile | None, File()] = None,
         api_key: Annotated[str | None, Form()] = None,
         purpose: Annotated[str, Form()] = "general",
+        code: Annotated[str | None, Form(alias="access_code")] = None,
     ) -> dict[str, Any]:
+        expected = access_code()
+        if expected and not hmac.compare_digest((code or "").strip(), expected):
+            raise HTTPException(status_code=401, detail="Enter the access code you were given.")
         try:
             if requirements.strip().lower() in ("", "all"):
                 reqs = list(REQUIREMENTS)
@@ -201,13 +267,19 @@ def create_app(
             raise HTTPException(status_code=422, detail="Choose at least one requirement.")
         if purpose not in ("general", "analysis"):
             raise HTTPException(status_code=422, detail="purpose must be general or analysis")
-        key = (api_key or "").strip() or os.environ.get("MATILDA_API_KEY", "").strip()
+        own_key = (api_key or "").strip()
+        key = own_key or os.environ.get("MATILDA_API_KEY", "").strip()
         if not key:
             raise HTTPException(
                 status_code=400,
                 detail="This server has no Matilda API key. Add one under Settings, or set "
                 "MATILDA_API_KEY before starting the server.",
             )
+
+        if not own_key:
+            refusal = limiter.check(_client_ip(request))
+            if refusal:
+                raise HTTPException(status_code=429, detail=refusal)
 
         snapshot, passages = await load(url, file, sample)
         limit = asyncio.Semaphore(MAX_PARALLEL_CALLS)
@@ -236,6 +308,9 @@ def create_app(
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Start the server. HOST and PORT env vars override the defaults (hosts set PORT)."""
+    host = os.environ.get("HOST", host)
+    port = _env_int("PORT", port)
     import uvicorn
 
     uvicorn.run(create_app(), host=host, port=port)

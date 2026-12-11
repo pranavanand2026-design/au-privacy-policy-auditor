@@ -85,6 +85,10 @@
       <input type="url" id="url" placeholder="https://www.example.com.au/privacy-policy" autocomplete="url">
       <button type="submit" class="go" id="go">Check policy</button>
     </div>
+    <div id="code-box" hidden style="margin-top:12px">
+      <label for="code" class="hint" style="display:block;margin-bottom:6px">Access code</label>
+      <input type="password" id="code" autocomplete="off" style="width:100%;max-width:260px;padding:10px 12px;font:inherit;border:1px solid #cfcfc8;border-radius:8px">
+    </div>
     <div class="alt">
       <span>or</span>
       <button type="button" class="link" id="upload-btn">upload a file</button>
@@ -161,6 +165,10 @@ async function init() {
   requirements = reqs;
   if (cfg.has_server_key) $("key-box").hidden = true;
   else $("settings").open = true;
+  if (cfg.requires_access_code) {
+    $("code-box").hidden = false;
+    $("code").value = localStorage.getItem("ppauditor-code") || "";
+  }
   for (const s of cfg.samples) {
     $("samples").append(el("button", { type: "button", class: "sample", title: s.note, onclick: () => run({ kind: "sample", id: s.id, name: s.name }) }, s.name), " ");
   }
@@ -183,6 +191,12 @@ function buildForm(src) {
   fd.append("purpose", $("purpose").value);
   const key = $("key").value.trim();
   if (key) fd.append("api_key", key);
+  const code = $("code").value.trim();
+  if (!$("code-box").hidden) {
+    if (!code) throw new Error("Enter the access code you were given.");
+    fd.append("access_code", code);
+    localStorage.setItem("ppauditor-code", code);
+  }
   return fd;
 }
 
