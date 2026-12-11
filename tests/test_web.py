@@ -1,0 +1,124 @@
+import json
+from contextlib import asynccontextmanager
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ppauditor.assess import Verdict
+from ppauditor.web import _check_public_url, create_app
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+ANSWERS = {
+    "1.4(e)": {
+        "verdict": "met",
+        "citations": [{"passage_id": "P6", "quote": "aim to resolve it within 30 days"}],
+        "reason": "Gives a complaints contact and handling timeframe.",
+    },
+    "1.4(f)": {
+        "verdict": "met",
+        "citations": [{"passage_id": "P7", "quote": "recipients in Japan and Canada"}],
+        "reason": "Invented quote, should be downgraded.",
+    },
+}
+
+
+class FakeRunner:
+    def __init__(self):
+        self.keys = []
+
+    async def run_object(self, agent, prompt, schema, **kwargs):
+        req_id = prompt.split("Requirement APP ", 1)[1].split(" ", 1)[0]
+        answer = ANSWERS.get(req_id, {"verdict": "missing", "citations": [], "reason": "None."})
+        return SimpleNamespace(
+            object=Verdict.model_validate(answer),
+            final_output=json.dumps(answer),
+            usage=SimpleNamespace(output_tokens=10),
+        )
+
+
+@pytest.fixture
+def client():
+    seen_keys = []
+
+    @asynccontextmanager
+    async def factory(key):
+        seen_keys.append(key)
+        yield FakeRunner()
+
+    app = create_app(runner_factory=factory, url_guard=lambda url: None)
+    test_client = TestClient(app)
+    test_client.seen_keys = seen_keys
+    return test_client
+
+
+def upload(name="retail_policy.html"):
+    path = FIXTURES / name
+    return {"file": (path.name, path.read_bytes(), "text/html")}
+
+
+def test_index_page(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "AU Privacy Policy Auditor" in resp.text
+
+
+def test_requirements(client):
+    ids = [r["id"] for r in client.get("/api/requirements").json()]
+    assert ids[0] == "1.4(a)" and "1.7" in ids
+
+
+def test_ingest_upload(client):
+    data = client.post("/api/ingest", files=upload()).json()
+    assert data["snapshot"]["content_type"] == "html"
+    assert data["passages"][5]["id"] == "P6"
+
+
+def test_ingest_needs_input(client):
+    resp = client.post("/api/ingest", data={})
+    assert resp.status_code == 422
+    assert "URL" in resp.json()["detail"]
+
+
+def test_prompt_preview(client):
+    resp = client.post("/api/prompt", data={"requirement": "1.4(e)"}, files=upload())
+    assert "APP 1.4(e)" in resp.json()["prompt"]
+
+
+def test_audit_needs_key(client, monkeypatch):
+    monkeypatch.delenv("MATILDA_API_KEY", raising=False)
+    resp = client.post("/api/audit", data={"requirements": "1.4(e)"}, files=upload())
+    assert resp.status_code == 400
+
+
+def test_audit_verifies_and_downgrades(client):
+    resp = client.post(
+        "/api/audit",
+        data={"requirements": "1.4(e),1.4(f),1.7", "api_key": "mc_live_x"},
+        files=upload(),
+    )
+    data = resp.json()
+    verdicts = {r["assessment"]["requirement_id"]: r["final_verdict"] for r in data["results"]}
+    assert verdicts == {"1.4(e)": "met", "1.4(f)": "unsure", "1.7": "missing"}
+    assert data["needs_review"] == 1
+    assert "prompt" not in data["results"][0]["assessment"]
+    assert client.seen_keys == ["mc_live_x"]
+    check = data["results"][0]["checks"][0]
+    assert data["text"][check["start"] : check["end"]] == "aim to resolve it within 30 days"
+
+
+def test_audit_rejects_unknown_requirement(client):
+    resp = client.post(
+        "/api/audit", data={"requirements": "9.9", "api_key": "mc_live_x"}, files=upload()
+    )
+    assert resp.status_code == 422
+
+
+def test_url_guard_blocks_local_addresses():
+    from ppauditor.ingest import IngestError
+
+    for url in ("http://127.0.0.1/privacy", "http://localhost:8000/", "ftp://example.com"):
+        with pytest.raises(IngestError):
+            _check_public_url(url)

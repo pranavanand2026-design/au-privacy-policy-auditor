@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AU Privacy Policy Auditor</title>
+<style>
+  :root {
+    --bg: #f6f6f3; --panel: #ffffff; --ink: #1d1f21; --muted: #5f6368; --line: #e2e2dc;
+    --accent: #1f5f8b; --accent-ink: #ffffff;
+    --met: #1e7a46; --met-bg: #e3f3e8; --partial: #8a5a00; --partial-bg: #fbf0d9;
+    --missing: #a12a2a; --missing-bg: #f8e1e1; --unsure: #4b4f8a; --unsure-bg: #e8e8f6;
+    --hl: #fff1a8; --hl-strong: #ffd54a;
+    --radius: 8px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5; }
+  header { padding: 20px 28px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--muted); max-width: 900px; }
+  .note { font-size: 13px; color: var(--muted); }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 28px; align-items: start; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+  form .field { margin-bottom: 16px; }
+  label.block { display: block; font-weight: 600; margin-bottom: 4px; }
+  input[type=url], input[type=password], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { flex: 1; padding: 6px; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; cursor: pointer; font: inherit; }
+  .tabs button[aria-selected=true] { background: var(--panel); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .reqs label { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
+  .reqs code { font-size: 13px; min-width: 48px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.primary, button.secondary { padding: 9px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+  button.secondary { background: var(--panel); color: var(--accent); border: 1px solid var(--accent); }
+  button:disabled { opacity: .55; cursor: progress; }
+  .status { margin-top: 12px; font-size: 14px; }
+  .status.error { color: var(--missing); }
+  .results { display: grid; gap: 20px; }
+  .summary { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .meta { font-size: 13px; color: var(--muted); word-break: break-all; }
+  .chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .chip.met { color: var(--met); background: var(--met-bg); }
+  .chip.partial { color: var(--partial); background: var(--partial-bg); }
+  .chip.missing { color: var(--missing); background: var(--missing-bg); }
+  .chip.unsure { color: var(--unsure); background: var(--unsure-bg); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-top: 1px solid var(--line); }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; border-top: 0; }
+  tr.result { cursor: pointer; }
+  tr.result:hover td, tr.result.selected td { background: #f1f5f9; }
+  .cites { margin: 6px 0 0; padding: 0; list-style: none; font-size: 14px; }
+  .cites li { margin: 4px 0; }
+  .ok { color: var(--met); font-weight: 600; }
+  .bad { color: var(--missing); font-weight: 600; }
+  .review { color: var(--unsure); font-size: 13px; margin-top: 4px; }
+  .policy { max-height: 70vh; overflow: auto; }
+  .passage { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .passage:first-child { border-top: 0; }
+  .pid { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding-top: 2px; }
+  .ptext { white-space: pre-wrap; }
+  mark { background: var(--hl); border-radius: 2px; padding: 0 1px; }
+  mark.focus { background: var(--hl-strong); }
+  .passage.cited .pid { color: var(--accent); }
+  pre.prompt { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 12px; font-size: 13px; max-height: 50vh; overflow: auto; }
+  .empty { color: var(--muted); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AU Privacy Policy Auditor</h1>
+  <p>Checks an Australian privacy policy against APP 1.4 and the automated-decision rules in APP 1.7 (in force from 10 December 2026). Every verdict quotes the policy, every quote is checked in code, and anything that can't be verified is marked <span class="chip unsure">unsure</span> for a person to review.</p>
+  <p class="note">A screening tool, not legal advice. Runs on Matilda by Maincode; an independent project, not affiliated with Maincode.</p>
+</header>
+
+<main>
+  <section class="panel" aria-labelledby="run-heading">
+    <h2 id="run-heading">Run an audit</h2>
+    <form id="form" novalidate>
+      <div class="field">
+        <span class="block" style="font-weight:600">Policy</span>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-url" aria-selected="true" aria-controls="pane-url">Web address</button>
+          <button type="button" role="tab" id="tab-file" aria-selected="false" aria-controls="pane-file">Upload file</button>
+        </div>
+        <div id="pane-url" role="tabpanel" aria-labelledby="tab-url">
+          <input type="url" id="url" name="url" placeholder="https://example.com.au/privacy" aria-label="Policy web address">
+        </div>
+        <div id="pane-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+          <input type="file" id="file" name="file" accept=".html,.htm,.pdf,.txt,.md" aria-label="Policy file">
+          <div class="note">HTML, PDF or text, up to 10 MB. Samples are in <code>tests/fixtures/</code>.</div>
+        </div>
+      </div>
+
+      <fieldset class="field reqs" style="border:0;padding:0;margin:0 0 16px">
+        <legend class="block" style="font-weight:600;padding:0">Requirements</legend>
+        <div id="reqs"></div>
+      </fieldset>
+
+      <div class="field">
+        <label class="block" for="key">Matilda API key</label>
+        <input type="password" id="key" name="api_key" autocomplete="off" placeholder="mc_live_…">
+        <div class="note">Only needed to run an audit. Sent with this request only and never stored. Leave blank if the server has <code>MATILDA_API_KEY</code> set.</div>
+      </div>
+
+      <div class="field">
+        <label class="block" for="purpose">Matilda mode</label>
+        <select id="purpose" name="purpose">
+          <option value="general">Standard</option>
+          <option value="analysis">Deep analysis (slower)</option>
+        </select>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="secondary" id="preview">Preview passages</button>
+        <button type="submit" class="primary" id="run">Run audit</button>
+      </div>
+      <div class="note" style="margin-top:6px">Preview is free: it fetches and splits the policy without calling Matilda.</div>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <div class="results">
+    <section class="panel" id="results-panel" hidden aria-labelledby="results-heading">
+      <h2 id="results-heading">Verdicts</h2>
+      <div class="summary" id="summary"></div>
+      <table>
+        <thead><tr><th style="width:150px">Requirement</th><th style="width:90px">Verdict</th><th>Reason and citations</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="prompt-panel" hidden aria-labelledby="prompt-heading">
+      <h2 id="prompt-heading">Prompt sent to Matilda</h2>
+      <label class="block" for="prompt-req" style="font-weight:400">Requirement</label>
+      <select id="prompt-req" style="max-width:320px;margin-bottom:10px"></select>
+      <pre class="prompt" id="prompt"></pre>
+    </section>
+
+    <section class="panel" aria-labelledby="policy-heading">
+      <h2 id="policy-heading">Policy passages</h2>
+      <div class="meta" id="meta"></div>
+      <div class="policy" id="policy"><p class="empty">Enter a policy and choose Preview passages to see how it is split for citation.</p></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { mode: "url", requirements: [], passages: [], results: [], selected: null };
+const VERDICT_LABEL = { met: "Met", partial: "Partial", missing: "Missing", unsure: "Unsure" };
+const CHECK_LABEL = {
+  verified: "Verified", wrong_passage: "Quote is in a different passage", not_found: "Quote not found",
+  unknown_passage: "Passage does not exist", too_short: "Quote too short to check",
+};
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v; else if (k.startsWith("on")) node.addEventListener(k.slice(2), v); else node.setAttribute(k, v);
+  }
+  for (const c of children) if (c !== null && c !== undefined) node.append(c);
+  return node;
+}
+
+function setStatus(text, isError = false) {
+  $("status").textContent = text;
+  $("status").className = "status" + (isError ? " error" : "");
+}
+
+function busy(on) {
+  $("preview").disabled = on; $("run").disabled = on;
+}
+
+function selectTab(mode) {
+  state.mode = mode;
+  $("tab-url").setAttribute("aria-selected", mode === "url");
+  $("tab-file").setAttribute("aria-selected", mode === "file");
+  $("pane-url").hidden = mode !== "url";
+  $("pane-file").hidden = mode !== "file";
+}
+$("tab-url").onclick = () => selectTab("url");
+$("tab-file").onclick = () => selectTab("file");
+
+function policyForm() {
+  const fd = new FormData();
+  if (state.mode === "file") {
+    const f = $("file").files[0];
+    if (!f) throw new Error("Choose a file to upload.");
+    fd.append("file", f);
+  } else {
+    const url = $("url").value.trim();
+    if (!url) throw new Error("Enter the policy's web address.");
+    fd.append("url", url);
+  }
+  return fd;
+}
+
+async function post(path, fd) {
+  const resp = await fetch(path, { method: "POST", body: fd });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail;
+    throw new Error(detail || `Request failed (${resp.status})`);
+  }
+  return data;
+}
+
+function chosenRequirements() {
+  return [...document.querySelectorAll("#reqs input:checked")].map((i) => i.value);
+}
+
+async function loadRequirements() {
+  state.requirements = await (await fetch("/api/requirements")).json();
+  for (const r of state.requirements) {
+    $("reqs").append(el("label", {}, el("input", { type: "checkbox", value: r.id, checked: "" }), el("code", {}, r.id), r.title));
+    $("prompt-req").append(el("option", { value: r.id }, `${r.id} ${r.title}`));
+  }
+}
+
+function renderMeta(snapshot) {
+  $("meta").textContent = `${snapshot.source} · ${snapshot.content_type.toUpperCase()} · fetched ${snapshot.fetched_at} · SHA-256 ${snapshot.text_sha256.slice(0, 16)}…`;
+}
+
+function highlightsFor(passage) {
+  const ranges = [];
+  const results = state.selected === null ? state.results : [state.results[state.selected]];
+  for (const r of results) for (const c of r.checks) {
+    if (c.status === "verified" && c.found_in === passage.id) ranges.push({ start: c.start - passage.start, end: c.end - passage.start, focus: state.selected !== null });
+  }
+  return ranges.sort((a, b) => a.start - b.start);
+}
+
+function renderPolicy() {
+  const box = $("policy");
+  box.replaceChildren();
+  for (const p of state.passages) {
+    const text = el("div", { class: "ptext" });
+    let pos = 0;
+    for (const h of highlightsFor(p)) {
+      if (h.start < pos) continue;
+      text.append(p.text.slice(pos, h.start), el("mark", { class: h.focus ? "focus" : "" }, p.text.slice(h.start, h.end)));
+      pos = h.end;
+    }
+    text.append(p.text.slice(pos));
+    const cited = pos > 0;
+    box.append(el("div", { class: "passage" + (cited ? " cited" : ""), id: `passage-${p.id}` }, el("div", { class: "pid" }, p.id), text));
+  }
+}
+
+function renderResults(data) {
+  const counts = { met: 0, partial: 0, missing: 0, unsure: 0 };
+  data.results.forEach((r) => counts[r.final_verdict]++);
+  $("summary").replaceChildren(
+    ...Object.entries(counts).filter(([, n]) => n).map(([v, n]) => el("span", { class: `chip ${v}` }, `${n} ${VERDICT_LABEL[v].toLowerCase()}`)),
+    el("span", { class: "meta" }, data.needs_review ? `${data.needs_review} ${data.needs_review === 1 ? "needs" : "need"} human review` : "Every verdict's citations verified"),
+  );
+  const rows = $("rows");
+  rows.replaceChildren();
+  data.results.forEach((r, i) => {
+    const req = state.requirements.find((q) => q.id === r.assessment.requirement_id);
+    const cites = el("ul", { class: "cites" });
+    for (const c of r.checks) {
+      cites.append(el("li", {},
+        el("span", { class: c.status === "verified" ? "ok" : "bad" }, c.status === "verified" ? "✓ " : "✗ "),
+        el("code", {}, c.passage_id), " “", c.quote, "”",
+        c.status === "verified" ? null : el("span", { class: "bad" }, ` · ${CHECK_LABEL[c.status]}${c.found_in ? " (" + c.found_in + ")" : ""}`)));
+    }
+    const original = r.assessment.verdict.verdict;
+    const cell = el("td", {}, r.assessment.verdict.reason, r.checks.length ? cites : null,
+      r.needs_review ? el("div", { class: "review" }, `Needs review: ${r.review_reason}${r.downgraded ? ` Matilda said “${original}”.` : ""}`) : null);
+    const row = el("tr", { class: "result", tabindex: "0", "aria-label": `Show citations for ${r.assessment.requirement_id}` },
+      el("td", {}, el("code", {}, r.assessment.requirement_id), el("div", { class: "note" }, req ? req.title : "")),
+      el("td", {}, el("span", { class: `chip ${r.final_verdict}` }, VERDICT_LABEL[r.final_verdict])),
+      cell);
+    const choose = () => {
+      state.selected = state.selected === i ? null : i;
+      document.querySelectorAll("tr.result").forEach((tr, j) => tr.classList.toggle("selected", j === state.selected));
+      renderPolicy();
+      const first = r.checks.find((c) => c.status === "verified");
+      if (state.selected !== null && first) $(`passage-${first.found_in}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    row.addEventListener("click", choose);
+    row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
+    rows.append(row);
+  });
+  $("results-panel").hidden = false;
+}
+
+async function showPrompt() {
+  try {
+    const fd = policyForm();
+    fd.append("requirement", $("prompt-req").value);
+    $("prompt").textContent = (await post("/api/prompt", fd)).prompt;
+  } catch (e) { $("prompt").textContent = e.message; }
+}
+$("prompt-req").onchange = showPrompt;
+
+$("preview").onclick = async () => {
+  busy(true); setStatus("Fetching and splitting the policy…");
+  try {
+    const data = await post("/api/ingest", policyForm());
+    state.passages = data.passages; state.results = []; state.selected = null;
+    renderMeta(data.snapshot); renderPolicy();
+    $("results-panel").hidden = true; $("prompt-panel").hidden = false;
+    await showPrompt();
+    setStatus(`Split into ${data.passages.length} passages. No Matilda call was made.`);
+  } catch (e) { setStatus(e.message, true); } finally { busy(false); }
+};
+
+$("form").onsubmit = async (event) => {
+  event.preventDefault();
+  const reqs = chosenRequirements();
+  if (!reqs.length) { setStatus("Choose at least one requirement.", true); return; }
+  busy(true); setStatus(`Asking Matilda about ${reqs.length} requirement${reqs.length > 1 ? "s" : ""}…`);
+  try {
+    const fd = policyForm();
+    fd.append("requirements", reqs.join(","));
+    fd.append("purpose", $("purpose").value);
+    if ($("key").value.trim()) fd.append("api_key", $("key").value.trim());
+    const data = await post("/api/audit", fd);
+    state.passages = data.passages; state.results = data.results; state.selected = null;
+    renderMeta(data.snapshot); renderResults(data); renderPolicy();
+    $("prompt-panel").hidden = true;
+    setStatus("Done. Select a row to highlight its quotes in the policy.");
+  } catch (e) { setStatus(e.message, true); } finally { busy(false); }
+};
+
+loadRequirements().catch(() => setStatus("Could not load the requirement list.", true));
+</script>
+</body>
+</html>

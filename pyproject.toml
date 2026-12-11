@@ -6,12 +6,15 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
+    "fastapi>=0.167.0",
     "httpx>=0.29.0",
     "matilda-agent-sdk>=1.0.0",
     "pydantic>=2.7",
     "pypdf>=7.3.1",
     "python-dotenv>=1.0",
+    "python-multipart>=0.0.34",
     "trafilatura>=2.4.0",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [project.scripts]
