@@ -147,3 +147,47 @@ def test_unknown_sample(client):
 def test_requirements_have_plain_questions(client):
     for r in client.get("/api/requirements").json():
         assert r["question"].endswith("?")
+
+
+def test_access_code_required_when_set(client, monkeypatch):
+    monkeypatch.setenv("ACCESS_CODE", "letmein")
+    monkeypatch.setenv("MATILDA_API_KEY", "mc_sa_server")
+    assert client.get("/api/config").json()["requires_access_code"] is True
+    assert client.post("/api/audit", data={"sample": "retail"}).status_code == 401
+    wrong = client.post("/api/audit", data={"sample": "retail", "access_code": "nope"})
+    assert wrong.status_code == 401
+    ok = client.post("/api/audit", data={"sample": "retail", "access_code": "letmein"})
+    assert ok.status_code == 200
+
+
+def test_rate_limit_on_server_key(monkeypatch):
+    monkeypatch.setenv("MATILDA_API_KEY", "mc_sa_server")
+    monkeypatch.setenv("AUDITS_PER_HOUR_PER_IP", "2")
+    monkeypatch.delenv("ACCESS_CODE", raising=False)
+
+    @asynccontextmanager
+    async def factory(key):
+        yield FakeRunner()
+
+    c = TestClient(create_app(runner_factory=factory, load_env=False))
+    codes = [c.post("/api/audit", data={"sample": "gym"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    # Someone using their own key is not limited by the server's budget.
+    own = c.post("/api/audit", data={"sample": "gym", "api_key": "mc_live_own"})
+    assert own.status_code == 200
+
+
+def test_rate_limiter_windows():
+    from ppauditor.web import RateLimiter
+
+    now = [0.0]
+    limiter = RateLimiter(per_ip_per_hour=1, per_day=2, clock=lambda: now[0])
+    assert limiter.check("a") is None
+    assert limiter.check("a") is not None
+    now[0] = 3601
+    assert limiter.check("a") is None
+    assert "daily" in limiter.check("b")
+
+
+def test_healthz(client):
+    assert client.get("/healthz").json() == {"status": "ok"}

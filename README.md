@@ -2,7 +2,7 @@
 
 Checks Australian privacy policies against the Privacy Act (APP 1.4, and the automated-decision rules in APP 1.7 to 1.9) using [Matilda](https://maincode.com/). Every verdict quotes the policy text it relies on, every quote is checked in code, and anything that can't be verified becomes `unsure` and goes to a person for review.
 
-> Status: working end to end against the live Matilda API for all 8 requirements, in the web interface and the CLI. The audit log, evaluation set and reports are planned (see [Architecture](#architecture)). Not legal advice.
+> Status: working end to end against the live Matilda API for all 8 requirements, in the web interface and the CLI. A run log, review screen and evaluation set are next (see [Architecture](#architecture)). Not legal advice.
 
 ## Run it
 
@@ -23,6 +23,17 @@ To create a key (opens a device login):
 ```bash
 uv run matilda-key create-api-key --name ppauditor-dev --scopes api:chat
 ```
+
+## Host it (free, on Render)
+
+The repo includes a `Dockerfile` and a Render Blueprint ([`render.yaml`](render.yaml)).
+
+1. Sign in at [render.com](https://render.com) with GitHub and allow access to this repo.
+2. Choose **New > Blueprint**, then pick this repo.
+3. When asked, enter `MATILDA_API_KEY` and an `ACCESS_CODE` of your choice. Render stores both as secrets, and they never go in the repo.
+4. Deploy. The page is served at `https://<service-name>.onrender.com`.
+
+Visitors must enter the access code before a check runs, so the key can't be used by anyone who finds the link. Checks on the server's key are also limited to 10 per hour per visitor and 100 a day (`AUDITS_PER_HOUR_PER_IP`, `AUDITS_PER_DAY`). Render's free plan sleeps after 15 minutes without traffic, so the first visit afterwards takes about a minute to load ([Render free plan](https://render.com/docs/free)).
 
 ## The problem
 
@@ -47,52 +58,33 @@ The wording and the met/partial rules are in [`requirements.py`](src/ppauditor/r
 
 ## Architecture
 
-The pipeline runs from a policy to a reviewed report. Matilda does only the reading and judging. Everything around it is plain code that can be tested and audited.
-
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#ffffff", "primaryBorderColor": "#c9ccd1", "primaryTextColor": "#1c1e21", "lineColor": "#8a8f98"}}}%%
 flowchart LR
-    subgraph IN[Interfaces]
-        UI[Web page]
-        CLI[CLI]
-        API[REST API]
-    end
+    A["Privacy policy<br/>link, PDF or file"] --> B["Split into<br/>numbered passages"]
+    B --> C["Matilda checks<br/>each requirement"]
+    C --> D{"Quotes found<br/>in the policy?"}
+    D -- yes --> E["Result<br/>with highlighted quotes"]
+    D -- no --> F["Flag for a<br/>person to check"]
 
-    UI --> API
-    API --> ING
-    CLI --> ING
-
-    ING["1 Ingest<br/>fetch HTML/PDF, extract text,<br/>SHA-256 snapshot"] --> SEG["2 Segment<br/>numbered passages P1..Pn"]
-    SEG --> ASSESS["3 Assess<br/>Matilda, one call per requirement,<br/>schema-constrained JSON"]
-    ASSESS --> VER{"4 Verify<br/>every quote in its<br/>cited passage?"}
-    VER -- yes --> REP["Report<br/>verdicts, quotes, highlights"]
-    VER -- "no, or unsure" --> RQ["Review queue<br/>a person decides"]
-    RQ --> REP
-
-    LOG[("5 Audit log<br/>SQLite: hashes, prompt version,<br/>raw output, checks, overrides")]
-    ING -.-> LOG
-    ASSESS -.-> LOG
-    VER -.-> LOG
-    RQ -.-> LOG
-
-    EVAL["Eval harness<br/>hand-labelled policies:<br/>accuracy, citation validity,<br/>hallucination rate"] -.-> ASSESS
-
-    classDef planned stroke-dasharray: 5 5
-    class LOG,EVAL,RQ planned
+    classDef matilda fill:#e8f0f6,stroke:#1f5f8b,color:#1c1e21
+    classDef ok fill:#e4f3e9,stroke:#1e7a46,color:#1c1e21
+    classDef flag fill:#e9e9f6,stroke:#4b4f8a,color:#1c1e21
+    class C matilda
+    class E ok
+    class F flag
 ```
 
-Dashed boxes are planned and not built yet.
+Matilda only reads and judges. Everything around it is plain code that can be tested.
 
-| Stage | Module | What it does | Status |
-| --- | --- | --- | --- |
-| Ingest | [`ingest.py`](src/ppauditor/ingest.py) | Fetches a URL (respecting `robots.txt`) or reads a file. Extracts text with trafilatura (HTML) or pypdf (PDF), and stores raw bytes, text and SHA-256 hashes. | Built |
-| Segment | [`segment.py`](src/ppauditor/segment.py) | Splits text into passages that are exact slices of the snapshot. Headings stay with their paragraph, and lists stay with their lead-in. | Built |
-| Assess | [`assess.py`](src/ppauditor/assess.py) | Sends one requirement and all passages to Matilda via `Runner.run_object`, with a pydantic schema sent as `responseSchema`. Uses SDK retries for 429, 5xx and timeouts. Off-schema output becomes `unsure`. | Built |
-| Verify | [`verify.py`](src/ppauditor/verify.py) | Checks each quote word for word in the cited passage. Any failure, or `met`/`partial` with no quote, downgrades the verdict to `unsure`. | Built |
-| Interfaces | [`web.py`](src/ppauditor/web.py), [`cli.py`](src/ppauditor/cli.py) | FastAPI JSON API and a one-page UI (one box, one button, bundled samples, highlighted quotes), plus `ppauditor ingest / assess / serve`. | Built |
-| Audit log | `audit.py` | Stores every run in SQLite: document hash, prompt version, raw response, verification results, and reviewer overrides with name and time. Reports can be reproduced and diffed. | Planned |
-| Review queue | `review.py` | Lists `unsure` verdicts for a person to confirm or override, and records the decision. | Planned (the queue is computed in `verify.py` today) |
-| Evaluation | `eval/` | Runs 25 to 30 hand-labelled policies and reports per-requirement accuracy, citation validity, unsupported-verdict rate, abstention, run-to-run stability and cost. Compares plain prompting with the full workflow. | Planned |
-| Batch and tracking | | Audits a sector, like the OAIC sweep, and re-runs monthly to see which policies added APP 1.7 disclosures. | Stretch |
+| Step | Code | What it does |
+| --- | --- | --- |
+| Split | [`ingest.py`](src/ppauditor/ingest.py), [`segment.py`](src/ppauditor/segment.py) | Fetches the policy, extracts the text, saves a hashed copy, and numbers each passage (P1, P2, ...). |
+| Check | [`assess.py`](src/ppauditor/assess.py) | Asks Matilda about one requirement at a time. The answer must be a verdict, a reason, and quotes with passage numbers. |
+| Verify | [`verify.py`](src/ppauditor/verify.py) | Looks for every quote, word for word, in the passage it names. If any quote is missing, the answer is flagged instead of shown as fact. |
+| Show | [`web.py`](src/ppauditor/web.py) | The web page and JSON API. |
+
+**Next:** a log of every run, a review screen for flagged answers, and a hand-labelled test set to measure accuracy.
 
 ### Design decisions
 

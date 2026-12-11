@@ -1,0 +1,19 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, then pick this repo.
+# Render asks for the values marked sync: false when you create it. They are
+# stored as secrets on Render, never in this repo.
+services:
+  - type: web
+    name: au-privacy-policy-auditor
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    envVars:
+      - key: MATILDA_API_KEY
+        sync: false
+      - key: ACCESS_CODE
+        sync: false
+      - key: AUDITS_PER_HOUR_PER_IP
+        value: "10"
+      - key: AUDITS_PER_DAY
+        value: "100"
