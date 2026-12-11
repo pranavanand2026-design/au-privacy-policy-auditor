@@ -11,8 +11,10 @@ the passage it names before a verdict is trusted.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import time
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from importlib import metadata, resources
 from typing import Any, Literal, Protocol
@@ -28,6 +30,9 @@ PROMPT_VERSION = "assess_v1"
 # Matilda rejects a message over 50,000 characters (HTTP 400). Leave room for the
 # agent instructions the SDK wraps around the prompt.
 MAX_PROMPT_CHARS = 45_000
+# A long policy is read in parts, one call per part. Past this many parts, only
+# the passages most relevant to the requirement are kept (caps cost per check).
+MAX_PARTS = 6
 DEFAULT_PURPOSE: AgentPurpose = "general"
 DEFAULT_MAX_RETRIES = 2
 
@@ -67,6 +72,7 @@ class Assessment(BaseModel):
     policy_text_sha256: str
     passage_count: int
     passages_sent: int | None = None
+    parts: int = 1
     truncated: bool = False
     agent_purpose: str
     sdk_version: str
@@ -101,18 +107,24 @@ def build_prompt(
     )
 
 
-def select_passages(
-    requirement: Requirement, passages: list[Passage], max_chars: int = MAX_PROMPT_CHARS
-) -> tuple[list[Passage], bool]:
-    """Fit the passages into the prompt budget.
+def _sizes(passages: list[Passage]) -> list[int]:
+    return [len(p.text) + len(p.id) + 5 for p in passages]  # "[P1] " + "\n\n"
 
-    Short policies go in whole. For long ones, passages are ranked by how many of
-    the requirement's keywords they (or their heading) contain, and the best are
-    kept, in their original order and with their original IDs, until the budget
-    is used. Returns the passages and whether any were left out.
+
+def _part_budget(requirement: Requirement, max_chars: int) -> int:
+    return max_chars - len(build_prompt(requirement, []))
+
+
+def select_passages(
+    requirement: Requirement, passages: list[Passage], budget: int
+) -> tuple[list[Passage], bool]:
+    """Keep the passages most relevant to the requirement, up to `budget` characters.
+
+    Passages are ranked by how many of the requirement's keywords they (or their
+    heading) contain. The best are kept, in their original order and with their
+    original IDs. Returns the passages and whether any were left out.
     """
-    budget = max_chars - len(build_prompt(requirement, []))
-    sizes = [len(p.text) + len(p.id) + 5 for p in passages]  # "[P1] " + "\n\n"
+    sizes = _sizes(passages)
     if sum(sizes) <= budget:
         return passages, False
 
@@ -130,6 +142,53 @@ def select_passages(
     return [p for i, p in enumerate(passages) if i in keep], True
 
 
+def split_passages(
+    requirement: Requirement,
+    passages: list[Passage],
+    max_chars: int = MAX_PROMPT_CHARS,
+    max_parts: int = MAX_PARTS,
+) -> tuple[list[list[Passage]], bool]:
+    """Split the passages, in order, into parts whose prompts each fit Matilda's limit.
+
+    A short policy is one part. A long one is several, so all of it is read.
+    Only past `max_parts` are passages dropped (least relevant first). Returns the
+    parts and whether anything was left out.
+    """
+    budget = _part_budget(requirement, max_chars)
+    kept, truncated = select_passages(requirement, passages, int(budget * max_parts * 0.9))
+    parts: list[list[Passage]] = [[]]
+    used = 0
+    for p, size in zip(kept, _sizes(kept), strict=True):
+        if parts[-1] and used + size > budget:
+            parts.append([])
+            used = 0
+        parts[-1].append(p)
+        used += size
+    if len(parts) > max_parts:
+        parts, truncated = parts[:max_parts], True
+    return parts, truncated
+
+
+_RANK = {"met": 0, "partial": 1, "unsure": 2, "missing": 3}
+
+
+def merge_verdicts(verdicts: list[Verdict]) -> Verdict:
+    """Combine the answers for each part into one.
+
+    Found anywhere beats not found: the strongest verdict wins and keeps the
+    citations of the parts that gave it. 'missing' only if every part said so.
+    """
+    if len(verdicts) == 1:
+        return verdicts[0]
+    best = min(verdicts, key=lambda v: _RANK[v.verdict]).verdict
+    same = [v for v in verdicts if v.verdict == best]
+    return Verdict(
+        verdict=best,
+        citations=list({(c.passage_id, c.quote): c for v in same for c in v.citations}.values()),
+        reason=" ".join(dict.fromkeys(v.reason for v in same)),
+    )
+
+
 def make_agent(purpose: AgentPurpose = DEFAULT_PURPOSE) -> Agent:
     return Agent(name="ppauditor", instructions=AGENT_INSTRUCTIONS, purpose=purpose)
 
@@ -142,34 +201,48 @@ async def assess(
     *,
     purpose: AgentPurpose = DEFAULT_PURPOSE,
     max_retries: int = DEFAULT_MAX_RETRIES,
+    limit: asyncio.Semaphore | None = None,
 ) -> Assessment:
-    """Check one requirement. Output that breaks the schema becomes an 'unsure' verdict."""
-    sent, truncated = select_passages(requirement, passages)
-    prompt = build_prompt(requirement, sent)
+    """Check one requirement. Output that breaks the schema becomes an 'unsure' verdict.
+
+    A long policy is sent in parts (one call each, at most `limit` at a time when
+    a semaphore is given) and the answers are merged.
+    """
+    parts, truncated = split_passages(requirement, passages)
+    prompts = [build_prompt(requirement, part) for part in parts]
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     t0 = time.monotonic()
+    agent = make_agent(purpose)
 
-    schema_error: str | None = None
-    output_tokens: int | None = None
-    try:
-        # max_retries: the SDK retries timeouts, 408/429 and 5xx with backoff,
-        # but only before any output has streamed (it defaults to 0).
-        result = await runner.run_object(
-            make_agent(purpose), prompt, Verdict, max_retries=max_retries
-        )
-        verdict = Verdict.model_validate(result.object)
-        raw_output = result.final_output
-        output_tokens = result.usage.output_tokens if result.usage else None
-    except MatildaObjectParseError as exc:
-        raw_output = exc.raw
-        schema_error = str(exc)
-        verdict = Verdict(
-            verdict="unsure",
-            citations=[],
-            reason="Matilda's answer did not match the expected format, so it was not used.",
-        )
-    except Exception as exc:  # network, auth, quota, safety replacement
-        raise AssessError(f"Matilda call failed for {requirement.id}: {exc}") from exc
+    async def call(prompt: str) -> tuple[Verdict, str, str | None, int | None]:
+        try:
+            # max_retries: the SDK retries timeouts, 408/429 and 5xx with backoff,
+            # but only before any output has streamed (it defaults to 0).
+            async with limit or nullcontext():
+                result = await runner.run_object(agent, prompt, Verdict, max_retries=max_retries)
+            tokens = result.usage.output_tokens if result.usage else None
+            return Verdict.model_validate(result.object), result.final_output, None, tokens
+        except MatildaObjectParseError as exc:
+            unsure = Verdict(
+                verdict="unsure",
+                citations=[],
+                reason="Matilda's answer did not match the expected format, so it was not used.",
+            )
+            return unsure, exc.raw, str(exc), None
+        except Exception as exc:  # network, auth, quota, safety replacement
+            raise AssessError(f"Matilda call failed for {requirement.id}: {exc}") from exc
+
+    answers = await asyncio.gather(*(call(p) for p in prompts))
+    verdict = merge_verdicts([a[0] for a in answers])
+    errors = [a[2] for a in answers if a[2]]
+    # A format error only matters if no part found the requirement.
+    schema_error = (
+        "; ".join(errors) if errors and verdict.verdict not in ("met", "partial") else None
+    )
+    raw_output = "\n\n".join(a[1] for a in answers)
+    tokens = [a[3] for a in answers if a[3] is not None]
+    output_tokens = sum(tokens) if tokens else None
+    prompt = "\n\n----- next part -----\n\n".join(prompts)
 
     return Assessment(
         requirement_id=requirement.id,
@@ -182,7 +255,8 @@ async def assess(
         policy_source=snapshot.source,
         policy_text_sha256=snapshot.text_sha256,
         passage_count=len(passages),
-        passages_sent=len(sent),
+        passages_sent=sum(len(part) for part in parts),
+        parts=len(parts),
         truncated=truncated,
         agent_purpose=purpose,
         sdk_version=metadata.version("matilda-agent-sdk"),

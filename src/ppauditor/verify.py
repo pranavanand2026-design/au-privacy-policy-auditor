@@ -140,7 +140,7 @@ def verify(assessment: Assessment, passages: list[Passage]) -> VerifiedAssessmen
     elif verdict.verdict == "missing" and assessment.truncated:
         final = "unsure"
         reason = (
-            "The policy was too long to send in full, and the passages sent did not cover "
+            "The policy was too long to read in full, and the parts read did not cover "
             "this, so it may be elsewhere in the policy."
         )
 

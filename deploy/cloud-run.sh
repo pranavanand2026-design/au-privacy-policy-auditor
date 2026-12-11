@@ -63,7 +63,7 @@ gcloud run deploy "$SERVICE" \
   --min-instances 0 \
   --max-instances 1 \
   --memory 512Mi \
-  --timeout 120 \
+  --timeout 300 \
   --set-secrets "MATILDA_API_KEY=matilda-api-key:latest" \
   --set-env-vars "AUDITS_PER_HOUR_PER_IP=10,AUDITS_PER_DAY=100"
 

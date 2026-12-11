@@ -247,7 +247,10 @@ function render(data) {
       flag = el("div", { class: "flag" }, "Matilda wasn't sure. A person should read the policy for this one.");
     }
     const a = r.assessment;
-    const partial = a.truncated ? el("div", { class: "ref", style: "margin-top:8px" }, `Long policy: Matilda read the ${a.passages_sent} most relevant of ${a.passage_count} passages for this check.`) : null;
+    const note = a.truncated
+      ? `Very long policy: Matilda read the ${a.passages_sent} most relevant of ${a.passage_count} passages, in ${a.parts} parts.`
+      : a.parts > 1 ? `Long policy: Matilda read all of it in ${a.parts} parts.` : null;
+    const partial = note ? el("div", { class: "ref", style: "margin-top:8px" }, note) : null;
     return el("article", { class: `item ${v}` },
       el("div", { class: "item-head" },
         el("div", {}, el("div", { class: "q" }, req.question || req.title), el("div", { class: "ref" }, `APP ${req.id} · ${req.title}`)),
