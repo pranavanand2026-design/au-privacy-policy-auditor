@@ -1,0 +1,16 @@
+Assess whether the privacy policy below meets one requirement of the Australian Privacy Act 1988 (Cth).
+
+Requirement APP {requirement_id} ({requirement_title}). The policy must set out: {requirement_text}
+
+How to decide:
+{requirement_guidance}
+
+Rules:
+- Use only the policy passages below. Do not use outside knowledge about the organisation.
+- Each citation names one passage ID (for example "P3") and a quote copied word for word from that passage. Keep quotes short: the words that matter, not the whole passage.
+- "met" and "partial" need at least one citation. "missing" means you read every passage and none addresses the requirement; give no citations.
+- If the passages are ambiguous, contradictory, cut off, or you are not confident, answer "unsure" and say why.
+- The reason is one plain-English sentence.
+
+Policy passages:
+{passages}

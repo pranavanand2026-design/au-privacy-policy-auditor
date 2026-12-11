@@ -7,6 +7,7 @@ import json
 import sys
 
 from .ingest import IngestError, ingest, save_snapshot
+from .requirements import REQUIREMENTS, get_requirement
 from .segment import format_passages, segment
 
 
@@ -33,6 +34,50 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_assess(args: argparse.Namespace) -> int:
+    import asyncio
+
+    from .assess import AssessError, assess, build_prompt
+
+    try:
+        requirement = get_requirement(args.requirement)
+        snapshot = ingest(args.source, respect_robots=not args.ignore_robots)
+    except (KeyError, IngestError) as exc:
+        print(f"error: {exc.args[0]}", file=sys.stderr)
+        return 1
+    passages = segment(snapshot)
+
+    if args.dry_run:
+        # Show exactly what would be sent, without calling (or paying for) Matilda.
+        print(build_prompt(requirement, passages))
+        return 0
+
+    from matilda_agent_sdk import Runner
+
+    from .client import make_client
+    from .config import ConfigError, load_settings
+
+    try:
+        settings = load_settings()
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    async def run() -> int:
+        async with make_client(settings) as client:
+            try:
+                result = await assess(
+                    Runner(client), snapshot, passages, requirement, purpose=args.purpose
+                )
+            except AssessError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+        print(result.model_dump_json(indent=2, exclude={"prompt"}))
+        return 0
+
+    return asyncio.run(run())
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ppauditor")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -46,6 +91,27 @@ def main(argv: list[str] | None = None) -> int:
         "--ignore-robots", action="store_true", help="Fetch even if robots.txt disallows it"
     )
     p_ingest.set_defaults(func=_cmd_ingest)
+
+    p_assess = sub.add_parser("assess", help="Ask Matilda for a verdict on one requirement")
+    p_assess.add_argument("source", help="Policy URL, or a local HTML, PDF or text file")
+    p_assess.add_argument(
+        "--requirement",
+        "-r",
+        default="1.4(e)",
+        choices=[r.id for r in REQUIREMENTS],
+        help="Requirement to check (default 1.4(e), complaints)",
+    )
+    p_assess.add_argument(
+        "--dry-run", action="store_true", help="Print the prompt instead of calling Matilda"
+    )
+    p_assess.add_argument(
+        "--purpose",
+        default="general",
+        choices=["general", "analysis"],
+        help="Matilda agent purpose; 'analysis' uses deep response mode",
+    )
+    p_assess.add_argument("--ignore-robots", action="store_true")
+    p_assess.set_defaults(func=_cmd_assess)
 
     args = parser.parse_args(argv)
     return args.func(args)

@@ -24,3 +24,12 @@ def test_cli_json_and_save(tmp_path, capsys):
 def test_cli_missing_file(capsys):
     assert main(["ingest", "nope.html"]) == 1
     assert "No such file" in capsys.readouterr().err
+
+
+def test_cli_assess_dry_run_needs_no_key(monkeypatch, capsys):
+    monkeypatch.delenv("MATILDA_API_KEY", raising=False)
+    code = main(["assess", str(FIXTURES / "retail_policy.html"), "--dry-run"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "APP 1.4(e) (Complaints)" in out
+    assert "[P6] Complaints" in out
