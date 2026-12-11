@@ -14,7 +14,7 @@ cp .env.example .env          # add your Matilda API key (mc_live_... or mc_sa_.
 uv run ppauditor serve        # open http://127.0.0.1:8000
 ```
 
-Then paste a link to a privacy policy and press **Check policy**, or upload a file, or select one of the three sample policies. Matilda checks all 8 requirements in about 10 to 20 seconds. Each answer is a plain question ("Does it say how to complain?"), a result (Covered, Partly covered, Not covered, or Needs a person to check), a one-line reason, and the quotes it relied on. "Show in policy" jumps to the highlighted text.
+Then paste a link to a privacy policy and press **Check policy**, or upload a file. Matilda checks all 8 requirements in about 10 to 20 seconds. Each answer is a plain question ("Does it say how to complain?"), a result (Covered, Partly covered, Not covered, or Needs a person to check), a one-line reason, and the quotes it relied on. "Show in policy" jumps to the highlighted text.
 
 With no key in `.env`, the page asks for one under Settings. A key typed there is used for that check only and never stored. The JSON API is documented at `/api/docs`.
 

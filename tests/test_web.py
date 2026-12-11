@@ -124,23 +124,23 @@ def test_url_guard_blocks_local_addresses():
             _check_public_url(url)
 
 
-def test_config_lists_samples(client, monkeypatch):
+def test_config_without_server_key(client, monkeypatch):
     monkeypatch.delenv("MATILDA_API_KEY", raising=False)
     cfg = client.get("/api/config").json()
     assert cfg["has_server_key"] is False
-    assert {s["id"] for s in cfg["samples"]} == {"retail", "clinic", "gym"}
+    assert "samples" not in cfg
 
 
-def test_audit_sample_with_server_key(client, monkeypatch):
+def test_audit_with_server_key(client, monkeypatch):
     monkeypatch.setenv("MATILDA_API_KEY", "mc_sa_server")
-    data = client.post("/api/audit", data={"sample": "retail"}).json()
+    data = client.post("/api/audit", files=upload()).json()
     assert len(data["results"]) == 8  # all requirements by default
-    assert data["snapshot"]["source"] == "sample: retail_policy.html"
+    assert data["snapshot"]["source"] == "retail_policy.html"
     assert client.seen_keys == ["mc_sa_server"]
 
 
-def test_unknown_sample(client):
-    resp = client.post("/api/audit", data={"sample": "nope", "api_key": "mc_live_x"})
+def test_no_policy_given(client):
+    resp = client.post("/api/audit", data={"api_key": "mc_live_x"})
     assert resp.status_code == 422
 
 
@@ -153,10 +153,10 @@ def test_access_code_required_when_set(client, monkeypatch):
     monkeypatch.setenv("ACCESS_CODE", "letmein")
     monkeypatch.setenv("MATILDA_API_KEY", "mc_sa_server")
     assert client.get("/api/config").json()["requires_access_code"] is True
-    assert client.post("/api/audit", data={"sample": "retail"}).status_code == 401
-    wrong = client.post("/api/audit", data={"sample": "retail", "access_code": "nope"})
+    assert client.post("/api/audit", files=upload()).status_code == 401
+    wrong = client.post("/api/audit", files=upload(), data={"access_code": "nope"})
     assert wrong.status_code == 401
-    ok = client.post("/api/audit", data={"sample": "retail", "access_code": "letmein"})
+    ok = client.post("/api/audit", files=upload(), data={"access_code": "letmein"})
     assert ok.status_code == 200
 
 
@@ -170,10 +170,10 @@ def test_rate_limit_on_server_key(monkeypatch):
         yield FakeRunner()
 
     c = TestClient(create_app(runner_factory=factory, load_env=False))
-    codes = [c.post("/api/audit", data={"sample": "gym"}).status_code for _ in range(3)]
+    codes = [c.post("/api/audit", files=upload()).status_code for _ in range(3)]
     assert codes == [200, 200, 429]
     # Someone using their own key is not limited by the server's budget.
-    own = c.post("/api/audit", data={"sample": "gym", "api_key": "mc_live_own"})
+    own = c.post("/api/audit", files=upload(), data={"api_key": "mc_live_own"})
     assert own.status_code == 200
 
 
