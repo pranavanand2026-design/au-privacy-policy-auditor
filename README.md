@@ -24,16 +24,25 @@ To create a key (opens a device login):
 uv run matilda-key create-api-key --name ppauditor-dev --scopes api:chat
 ```
 
-## Host it (free, on Render)
+## Host it on Google Cloud Run
 
-The repo includes a `Dockerfile` and a Render Blueprint ([`render.yaml`](render.yaml)).
+The repo includes a `Dockerfile` and a deploy script, [`deploy/cloud-run.sh`](deploy/cloud-run.sh). It deploys to Sydney (`australia-southeast1`), so the demo runs in Australia.
 
-1. Sign in at [render.com](https://render.com) with GitHub and allow access to this repo.
-2. Choose **New > Blueprint**, then pick this repo.
-3. When asked, enter `MATILDA_API_KEY` and an `ACCESS_CODE` of your choice. Render stores both as secrets, and they never go in the repo.
-4. Deploy. The page is served at `https://<service-name>.onrender.com`.
+1. Open [Cloud Shell](https://shell.cloud.google.com) in your Google Cloud project. Billing must be turned on.
+2. Clone the repo and run the script:
 
-Visitors must enter the access code before a check runs, so the key can't be used by anyone who finds the link. Checks on the server's key are also limited to 10 per hour per visitor and 100 a day (`AUDITS_PER_HOUR_PER_IP`, `AUDITS_PER_DAY`). Render's free plan sleeps after 15 minutes without traffic, so the first visit afterwards takes about a minute to load ([Render free plan](https://render.com/docs/free)).
+   ```bash
+   git clone https://github.com/pranavanand2026-design/au-privacy-policy-auditor.git
+   cd au-privacy-policy-auditor
+   bash deploy/cloud-run.sh <your-project-id>
+   ```
+
+3. When asked, paste your Matilda API key and choose an access code for visitors. Both go into Secret Manager, and neither is written to disk or committed.
+4. After about 5 minutes the script prints the live URL (`https://privacy-policy-checker-....run.app`).
+
+To ship new code later, pull and run the script again. It keeps the stored secrets.
+
+Visitors must enter the access code before a check runs, so a shared link can't spend your Matilda credits. Checks on the server's key are also capped at 10 per hour per visitor and 100 a day (`AUDITS_PER_HOUR_PER_IP`, `AUDITS_PER_DAY`). The service scales to zero when idle, so it costs nothing between visits. The first visit after a quiet spell takes a few seconds while it starts. Cloud Run's free tier covers 2 million requests and 180,000 vCPU-seconds a month ([pricing](https://cloud.google.com/run/pricing)), far more than a demo uses.
 
 ## The problem
 

@@ -1,0 +1,10 @@
+# Files Cloud Build should not upload (gcloud run deploy --source).
+.git
+.github
+.venv
+.env
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+snapshots/
+tests/
