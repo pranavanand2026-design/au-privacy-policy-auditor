@@ -23,6 +23,7 @@ ADM_URL = (
 class Requirement:
     id: str
     title: str
+    question: str
     text: str
     guidance: str
     source: str
@@ -32,6 +33,7 @@ REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
         id="1.4(a)",
         title="Kinds of personal information",
+        question="Does it say what personal information is collected?",
         text="The kinds of personal information that the entity collects and holds.",
         guidance=(
             "met: names the kinds of information (e.g. contact details, payment details). "
@@ -42,6 +44,7 @@ REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
         id="1.4(b)",
         title="How it is collected and held",
+        question="Does it say how information is collected and stored?",
         text="How the entity collects and holds personal information.",
         guidance=(
             "met: says how information is collected (e.g. forms, cookies, third parties) "
@@ -52,6 +55,7 @@ REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
         id="1.4(c)",
         title="Purposes",
+        question="Does it say why information is collected, used and shared?",
         text=(
             "The purposes for which the entity collects, holds, uses and discloses "
             "personal information."
@@ -66,6 +70,7 @@ REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
         id="1.4(d)",
         title="Access and correction",
+        question="Does it say how to see or correct your information?",
         text=(
             "How an individual may access personal information about the individual that "
             "is held by the entity and seek the correction of such information."
@@ -79,6 +84,7 @@ REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
         id="1.4(e)",
         title="Complaints",
+        question="Does it say how to complain, and how complaints are handled?",
         text=(
             "How an individual may complain about a breach of the Australian Privacy "
             "Principles, or a registered APP code (if any) that binds the entity, and how "
@@ -96,6 +102,7 @@ REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
         id="1.4(f)",
         title="Overseas disclosure",
+        question="Does it say whether information is sent overseas?",
         text=(
             "Whether the entity is likely to disclose personal information to overseas recipients."
         ),
@@ -109,6 +116,7 @@ REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
         id="1.4(g)",
         title="Countries",
+        question="Does it name the countries information goes to?",
         text=(
             "If the entity is likely to disclose personal information to overseas "
             "recipients, the countries in which such recipients are likely to be located, "
@@ -124,6 +132,7 @@ REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
         id="1.7",
         title="Automated decisions",
+        question="Does it explain automated decisions about people?",
         text=(
             "If the entity uses computer programs to make, or substantially and directly "
             "assist, decisions that could reasonably be expected to significantly affect an "

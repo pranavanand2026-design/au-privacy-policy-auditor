@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy Checker</title>
+<style>
+  :root {
+    --bg: #f7f7f4; --panel: #fff; --ink: #1c1e21; --muted: #5f6368; --line: #e3e3dd;
+    --accent: #1f5f8b; --accent-soft: #e8f0f6;
+    --met: #1e7a46; --met-bg: #e4f3e9; --partial: #8a5a00; --partial-bg: #fbf0d8;
+    --missing: #a12a2a; --missing-bg: #f8e2e2; --unsure: #4b4f8a; --unsure-bg: #e9e9f6;
+    --hl: #ffe680;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.55; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .lead { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  .input-row { display: flex; gap: 10px; }
+  .input-row input { flex: 1; min-width: 0; padding: 13px 14px; font: inherit; border: 1px solid #cfcfc8; border-radius: 8px; }
+  button { font: inherit; cursor: pointer; }
+  .go { padding: 0 22px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; white-space: nowrap; }
+  .go:disabled { opacity: .6; cursor: progress; }
+  input:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .alt { margin-top: 14px; font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font-size: inherit; }
+  .sample { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 12px; font-size: 14px; color: var(--ink); }
+  .sample:hover { border-color: var(--accent); color: var(--accent); }
+  .file-name { font-weight: 600; color: var(--ink); }
+  details.settings { margin-top: 16px; font-size: 14px; }
+  details.settings summary { cursor: pointer; color: var(--muted); }
+  details.settings label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  details.settings input, details.settings select { width: 100%; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .status { margin-top: 16px; }
+  .status.error { color: var(--missing); font-weight: 600; }
+  .loading { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .spinner { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  #results { margin-top: 28px; }
+  .headline { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; word-break: break-all; }
+  .items { display: grid; gap: 12px; }
+  .item { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .item.met { border-left-color: var(--met); } .item.partial { border-left-color: var(--partial); }
+  .item.missing { border-left-color: var(--missing); } .item.unsure { border-left-color: var(--unsure); }
+  .item-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .q { font-weight: 600; }
+  .ref { font-size: 13px; color: var(--muted); }
+  .badge { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+  .badge.met { color: var(--met); background: var(--met-bg); } .badge.partial { color: var(--partial); background: var(--partial-bg); }
+  .badge.missing { color: var(--missing); background: var(--missing-bg); } .badge.unsure { color: var(--unsure); background: var(--unsure-bg); }
+  .why { margin: 8px 0 0; }
+  blockquote { margin: 10px 0 0; padding: 8px 12px; background: var(--bg); border-radius: 6px; font-size: 15px; }
+  blockquote .show { margin-left: 6px; font-size: 13px; }
+  .flag { margin-top: 10px; font-size: 14px; color: var(--unsure); }
+  .flag.bad { color: var(--missing); }
+  details.policy { margin-top: 22px; }
+  details.policy summary { cursor: pointer; font-weight: 600; }
+  .policy-text { margin-top: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 18px; max-height: 60vh; overflow: auto; }
+  .passage { display: grid; grid-template-columns: 36px 1fr; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .passage:first-child { border-top: 0; }
+  .pid { font: 600 12px ui-monospace, Menlo, monospace; color: var(--muted); padding-top: 3px; }
+  .ptext { white-space: pre-wrap; }
+  mark { background: var(--hl); border-radius: 2px; }
+  .flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { .input-row { flex-direction: column; } .go { padding: 12px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Privacy Policy Checker</h1>
+  <p class="lead">Checks whether an Australian privacy policy covers what the Privacy Act requires (APP 1.4), including the new automated-decision rules from 10 December 2026. Matilda reads the policy, and every answer quotes the policy so you can check it.</p>
+
+  <form class="card" id="form" novalidate>
+    <label for="url" class="hint" style="display:block;margin-bottom:6px">Link to a privacy policy</label>
+    <div class="input-row">
+      <input type="url" id="url" placeholder="https://www.example.com.au/privacy-policy" autocomplete="url">
+      <button type="submit" class="go" id="go">Check policy</button>
+    </div>
+    <div class="alt">
+      <span>or</span>
+      <button type="button" class="link" id="upload-btn">upload a file</button>
+      <input type="file" id="file" accept=".html,.htm,.pdf,.txt" hidden>
+      <span id="file-chosen" hidden>: <span class="file-name" id="file-name"></span> <button type="button" class="link" id="file-clear">remove</button></span>
+      <span>· or try a sample:</span>
+      <span id="samples"></span>
+    </div>
+
+    <details class="settings" id="settings">
+      <summary>Settings</summary>
+      <div id="key-box">
+        <label for="key">Matilda API key</label>
+        <input type="password" id="key" autocomplete="off" placeholder="mc_live_… or mc_sa_…">
+        <div class="hint">Used for this check only and never stored.</div>
+      </div>
+      <label for="purpose">Answer style</label>
+      <select id="purpose">
+        <option value="general">Standard (faster)</option>
+        <option value="analysis">Deep analysis (slower)</option>
+      </select>
+    </details>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </form>
+
+  <section id="results" hidden aria-live="polite">
+    <p class="headline" id="headline"></p>
+    <p class="sub" id="sub"></p>
+    <div class="items" id="items"></div>
+    <details class="policy" id="policy-box">
+      <summary>Read the policy text, with quoted parts highlighted</summary>
+      <div class="policy-text" id="policy"></div>
+    </details>
+  </section>
+
+  <footer>A screening tool, not legal advice. Runs on Matilda by Maincode; an independent project, not affiliated with Maincode. Answers that can't be backed by an exact quote are marked “Needs a person to check”.</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LABEL = { met: "Covered", partial: "Partly covered", missing: "Not covered", unsure: "Needs a person to check" };
+let requirements = [];
+let source = { kind: "url" };
+let passages = [];
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (k === "class") n.className = v; else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
+}
+
+function status(content, error = false) {
+  const s = $("status");
+  s.className = "status" + (error ? " error" : "");
+  s.replaceChildren(...(Array.isArray(content) ? content : [content]));
+}
+
+function chooseFile(file) {
+  source = { kind: "file", file };
+  $("file-name").textContent = file.name;
+  $("file-chosen").hidden = false;
+  $("url").value = "";
+}
+$("upload-btn").onclick = () => $("file").click();
+$("file").onchange = () => { if ($("file").files[0]) chooseFile($("file").files[0]); };
+$("file-clear").onclick = () => { source = { kind: "url" }; $("file").value = ""; $("file-chosen").hidden = true; };
+$("url").oninput = () => { if ($("url").value) { source = { kind: "url" }; $("file-chosen").hidden = true; } };
+
+async function init() {
+  const [cfg, reqs] = await Promise.all([fetch("/api/config").then((r) => r.json()), fetch("/api/requirements").then((r) => r.json())]);
+  requirements = reqs;
+  if (cfg.has_server_key) $("key-box").hidden = true;
+  else $("settings").open = true;
+  for (const s of cfg.samples) {
+    $("samples").append(el("button", { type: "button", class: "sample", title: s.note, onclick: () => run({ kind: "sample", id: s.id, name: s.name }) }, s.name), " ");
+  }
+}
+
+function buildForm(src) {
+  const fd = new FormData();
+  if (src.kind === "sample") {
+    fd.append("sample", src.id);
+    $("url").value = "";
+  }
+  else if (src.kind === "file") fd.append("file", src.file);
+  else {
+    const url = $("url").value.trim();
+    if (!url) throw new Error("Paste a link to a privacy policy, upload a file, or try a sample.");
+    if (!/^https?:\/\//i.test(url)) throw new Error("The link should start with https://");
+    fd.append("url", url);
+  }
+  fd.append("requirements", "all");
+  fd.append("purpose", $("purpose").value);
+  const key = $("key").value.trim();
+  if (key) fd.append("api_key", key);
+  return fd;
+}
+
+async function run(src) {
+  let fd;
+  try { fd = buildForm(src); } catch (e) { status(e.message, true); return; }
+  $("go").disabled = true;
+  $("results").hidden = true;
+  status([el("div", { class: "loading" }, el("span", { class: "spinner", "aria-hidden": "true" }), `Matilda is reading the policy and checking ${requirements.length} requirements. This usually takes 10 to 30 seconds.`)]);
+  try {
+    const resp = await fetch("/api/audit", { method: "POST", body: fd });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const d = Array.isArray(data.detail) ? data.detail.map((x) => x.msg).join("; ") : data.detail;
+      throw new Error(d || `Something went wrong (${resp.status}).`);
+    }
+    render(data);
+    status("");
+    $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $("go").disabled = false;
+  }
+}
+$("form").onsubmit = (e) => { e.preventDefault(); run(source.kind === "file" ? source : { kind: "url" }); };
+
+function showInPolicy(pid) {
+  $("policy-box").open = true;
+  const node = $(`passage-${pid}`);
+  if (!node) return;
+  node.scrollIntoView({ behavior: "smooth", block: "center" });
+  node.classList.remove("flash"); void node.offsetWidth; node.classList.add("flash");
+}
+
+function render(data) {
+  passages = data.passages;
+  const n = data.results.length;
+  const covered = data.results.filter((r) => r.final_verdict === "met").length;
+  const counts = {};
+  data.results.forEach((r) => { counts[r.final_verdict] = (counts[r.final_verdict] || 0) + 1; });
+  $("headline").textContent = `${covered} of ${n} requirements fully covered`;
+  const parts = ["partial", "missing", "unsure"].filter((k) => counts[k]).map((k) => `${counts[k]} ${LABEL[k].toLowerCase()}`);
+  $("sub").textContent = (parts.length ? parts.join(" · ") + " · " : "") + `Checked ${data.snapshot.source}`;
+
+  const order = { missing: 0, unsure: 1, partial: 2, met: 3 };
+  const results = [...data.results].sort((a, b) => order[a.final_verdict] - order[b.final_verdict]);
+  $("items").replaceChildren(...results.map((r) => {
+    const req = requirements.find((q) => q.id === r.assessment.requirement_id) || {};
+    const v = r.final_verdict;
+    const quotes = r.checks.filter((c) => c.status === "verified").map((c) =>
+      el("blockquote", {}, `“${c.quote.trim().replace(/^["“]|["”]$/g, "")}”`,
+        el("button", { type: "button", class: "link show", onclick: () => showInPolicy(c.found_in) }, "show in policy")));
+    const failed = r.checks.filter((c) => c.status !== "verified");
+    let flag = null;
+    if (r.downgraded && failed.length) {
+      flag = el("div", { class: "flag bad" }, `Matilda said “${LABEL[r.assessment.verdict.verdict].toLowerCase()}”, but ${failed.length === 1 ? "one quote it gave was" : failed.length + " quotes it gave were"} not found in the policy, so this answer was not trusted.`);
+    } else if (r.downgraded) {
+      flag = el("div", { class: "flag bad" }, `Matilda said “${LABEL[r.assessment.verdict.verdict].toLowerCase()}” without quoting the policy, so this answer was not trusted.`);
+    } else if (v === "unsure") {
+      flag = el("div", { class: "flag" }, "Matilda wasn't sure. A person should read the policy for this one.");
+    }
+    return el("article", { class: `item ${v}` },
+      el("div", { class: "item-head" },
+        el("div", {}, el("div", { class: "q" }, req.question || req.title), el("div", { class: "ref" }, `APP ${req.id} · ${req.title}`)),
+        el("span", { class: `badge ${v}` }, LABEL[v])),
+      el("p", { class: "why" }, r.assessment.verdict.reason),
+      ...quotes, flag);
+  }));
+
+  const box = $("policy");
+  box.replaceChildren(...passages.map((p) => {
+    const ranges = [];
+    for (const r of data.results) for (const c of r.checks) if (c.status === "verified" && c.found_in === p.id) ranges.push([c.start - p.start, c.end - p.start]);
+    ranges.sort((a, b) => a[0] - b[0]);
+    const text = el("div", { class: "ptext" });
+    let pos = 0;
+    for (const [s, e] of ranges) { if (s < pos) continue; text.append(p.text.slice(pos, s), el("mark", {}, p.text.slice(s, e))); pos = e; }
+    text.append(p.text.slice(pos));
+    return el("div", { class: "passage", id: `passage-${p.id}` }, el("div", { class: "pid" }, p.id), text);
+  }));
+  $("policy-box").open = false;
+  $("results").hidden = false;
+}
+
+init().catch(() => status("Could not load the page settings. Is the server running?", true));
+</script>
+</body>
+</html>

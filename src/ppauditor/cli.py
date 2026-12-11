@@ -38,6 +38,7 @@ def _cmd_assess(args: argparse.Namespace) -> int:
     import asyncio
 
     from .assess import AssessError, assess, build_prompt
+    from .verify import verify
 
     try:
         requirement = get_requirement(args.requirement)
@@ -72,10 +73,19 @@ def _cmd_assess(args: argparse.Namespace) -> int:
             except AssessError as exc:
                 print(f"error: {exc}", file=sys.stderr)
                 return 1
-        print(result.model_dump_json(indent=2, exclude={"prompt"}))
+        checked = verify(result, passages)
+        print(checked.model_dump_json(indent=2, exclude={"assessment": {"prompt"}}))
         return 0
 
     return asyncio.run(run())
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from .web import serve
+
+    print(f"Open http://{args.host}:{args.port} in your browser", file=sys.stderr)
+    serve(host=args.host, port=args.port)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -112,6 +122,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_assess.add_argument("--ignore-robots", action="store_true")
     p_assess.set_defaults(func=_cmd_assess)
+
+    p_serve = sub.add_parser("serve", help="Start the web interface")
+    p_serve.add_argument("--host", default="127.0.0.1")
+    p_serve.add_argument("--port", type=int, default=8000)
+    p_serve.set_defaults(func=_cmd_serve)
 
     args = parser.parse_args(argv)
     return args.func(args)
