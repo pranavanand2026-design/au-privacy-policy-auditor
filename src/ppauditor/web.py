@@ -283,8 +283,8 @@ def create_app(
         async with runner_factory(key) as runner:
 
             async def one(req):
-                async with limit:
-                    result = await assess(runner, snapshot, passages, req, purpose=purpose)
+                # The semaphore caps calls in flight across all requirements and parts.
+                result = await assess(runner, snapshot, passages, req, purpose=purpose, limit=limit)
                 return verify(result, passages)
 
             try:

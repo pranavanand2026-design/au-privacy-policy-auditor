@@ -225,32 +225,57 @@ def long_policy(sections: int):
     return segment(build_snapshot("\n\n".join(parts).encode(), "long.txt", "txt"))
 
 
-def test_short_policy_is_sent_whole(retail):
-    from ppauditor.assess import select_passages
+def test_short_policy_is_one_part(retail):
+    from ppauditor.assess import split_passages
 
     _, passages = retail
-    sent, truncated = select_passages(COMPLAINTS, passages)
-    assert sent == passages and truncated is False
+    parts, truncated = split_passages(COMPLAINTS, passages)
+    assert parts == [passages] and truncated is False
 
 
-def test_long_policy_keeps_relevant_passages_within_budget():
-    from ppauditor.assess import MAX_PROMPT_CHARS, select_passages
+def test_long_policy_is_split_into_parts_that_fit():
+    from ppauditor.assess import MAX_PROMPT_CHARS, split_passages
 
     passages = long_policy(200)
-    sent, truncated = select_passages(COMPLAINTS, passages)
-    assert truncated
-    assert len(build_prompt(COMPLAINTS, sent)) <= MAX_PROMPT_CHARS
+    parts, truncated = split_passages(COMPLAINTS, passages)
+    assert len(parts) > 1 and truncated is False
+    assert [p for part in parts for p in part] == passages  # all of it, in order
+    assert all(len(build_prompt(COMPLAINTS, part)) <= MAX_PROMPT_CHARS for part in parts)
+
+
+def test_huge_policy_keeps_relevant_passages_within_max_parts():
+    from ppauditor.assess import split_passages
+
+    passages = long_policy(2000)
+    parts, truncated = split_passages(COMPLAINTS, passages, max_parts=3)
+    assert truncated and len(parts) <= 3
+    sent = [p for part in parts for p in part]
     assert any("To complain about a breach" in p.text for p in sent)
     ids = [int(p.id[1:]) for p in sent]
     assert ids == sorted(ids)  # original order and IDs kept
 
 
-def test_assess_records_truncation():
+def test_merge_prefers_found():
+    from ppauditor.assess import merge_verdicts
+
+    missing = Verdict(verdict="missing", citations=[], reason="Not here.")
+    met = Verdict.model_validate(GOOD)
+    assert merge_verdicts([missing, met, missing]).verdict == "met"
+    assert merge_verdicts([missing, met]).citations == met.citations
+    assert merge_verdicts([missing, missing]).verdict == "missing"
+
+
+def test_assess_reads_long_policy_in_parts():
     from ppauditor.ingest import build_snapshot
 
     passages = long_policy(200)
     snap = build_snapshot(b"x", "long.txt", "txt")
-    result = asyncio.run(assess(FakeRunner(GOOD), snap, passages, COMPLAINTS))
-    assert result.truncated is True
-    assert result.passages_sent < result.passage_count
-    assert len(result.prompt) <= 45_000
+    runner = FakeRunner(GOOD)
+    result = asyncio.run(assess(runner, snap, passages, COMPLAINTS))
+    assert result.parts > 1 and result.truncated is False
+    assert result.passages_sent == result.passage_count
+    assert len(runner.calls) == result.parts
+    assert result.verdict.verdict == "met"
+    assert len(result.verdict.citations) == 2  # duplicates across parts merged
+    for prompt in result.prompt.split("----- next part -----"):
+        assert len(prompt.strip()) <= 45_000

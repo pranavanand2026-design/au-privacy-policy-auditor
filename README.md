@@ -100,6 +100,7 @@ Matilda only reads and judges. Everything around it is plain code that can be te
 ### Design decisions
 
 - **One requirement per call.** Each prompt stays small and each verdict can be checked on its own. Calls run in parallel, three at a time.
+- **Long policies are read in parts.** Matilda takes at most 50,000 characters per message, so a long policy is split, in order, into parts that fit. Each part is checked and the answers merged: found in any part wins, and "not covered" needs every part to agree. Past 6 parts (about 250,000 characters), only the passages most relevant to the requirement are kept, and a "not covered" becomes "needs a person to check".
 - **Text in the prompt, not file upload.** Matilda API keys cover chat, not file upload. Sending extracted text also keeps exactly what the model saw.
 - **Passages are exact slices.** Quote checks and highlights use character offsets into one hashed text, so nothing is matched approximately.
 - **The location is part of the claim.** A real quote that cites the wrong passage still fails verification.
