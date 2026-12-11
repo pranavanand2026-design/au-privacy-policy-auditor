@@ -37,12 +37,14 @@ The repo includes a `Dockerfile` and a deploy script, [`deploy/cloud-run.sh`](de
    bash deploy/cloud-run.sh <your-project-id>
    ```
 
-3. When asked, paste your Matilda API key and choose an access code for visitors. Both go into Secret Manager, and neither is written to disk or committed.
+3. When asked, paste your Matilda API key. It goes into Secret Manager, and is never written to disk or committed.
 4. After about 5 minutes the script prints the live URL (`https://privacy-policy-checker-....run.app`).
 
-To ship new code later, pull and run the script again. It keeps the stored secrets.
+To ship new code later, pull and run the script again. It keeps the stored key.
 
-Visitors must enter the access code before a check runs, so a shared link can't spend your Matilda credits. Checks on the server's key are also capped at 10 per hour per visitor and 100 a day (`AUDITS_PER_HOUR_PER_IP`, `AUDITS_PER_DAY`). The service scales to zero when idle, so it costs nothing between visits. The first visit after a quiet spell takes a few seconds while it starts. Cloud Run's free tier covers 2 million requests and 180,000 vCPU-seconds a month ([pricing](https://cloud.google.com/run/pricing)), far more than a demo uses.
+The script also gives the build service account the Cloud Run Builder role (`roles/run.builder`). New projects don't grant it by default, and without it the build fails with `storage.objects.get` denied.
+
+To protect your Matilda credits, checks are capped at 10 per hour per visitor and 100 a day (`AUDITS_PER_HOUR_PER_IP`, `AUDITS_PER_DAY`). To also require an access code, set an `ACCESS_CODE` environment variable on the service; the page will then ask for it. The service scales to zero when idle, so it costs nothing between visits. The first visit after a quiet spell takes a few seconds while it starts. Cloud Run's free tier covers 2 million requests and 180,000 vCPU-seconds a month ([pricing](https://cloud.google.com/run/pricing)), far more than a demo uses.
 
 ## The problem
 

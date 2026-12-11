@@ -3,10 +3,10 @@
 #
 #   bash deploy/cloud-run.sh <project-id>
 #
-# It enables the APIs it needs, stores your Matilda key and an access code in
-# Secret Manager (asked for once, never written to disk), builds the Dockerfile
-# with Cloud Build and deploys a public service in Sydney. Safe to run again:
-# later runs redeploy the latest code and keep the stored secrets.
+# It enables the APIs it needs, stores your Matilda key in Secret Manager (asked
+# for once, never written to disk), builds the Dockerfile with Cloud Build and
+# deploys a public service in Sydney. Safe to run again: later runs redeploy the
+# latest code and keep the stored key.
 set -euo pipefail
 
 PROJECT="${1:-$(gcloud config get-value project 2>/dev/null)}"
@@ -27,6 +27,14 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
 PROJECT_NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
 RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 
+# Source deploys build with the default compute service account. New projects
+# no longer give it broad access, so grant the Cloud Run Builder role it needs
+# to read the uploaded source, push the image and write build logs.
+echo "Granting the build service account the Cloud Run Builder role..."
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${RUNTIME_SA}" --role=roles/run.builder \
+  --condition=None >/dev/null
+
 # Create a secret from a hidden prompt, unless it already exists.
 ensure_secret() {
   local name="$1" prompt="$2" value
@@ -46,7 +54,6 @@ ensure_secret() {
 }
 
 ensure_secret matilda-api-key "Paste your Matilda API key (input hidden)"
-ensure_secret access-code "Choose an access code to give interviewers (input hidden)"
 
 echo "Building and deploying (about 3 to 5 minutes)..."
 gcloud run deploy "$SERVICE" \
@@ -57,7 +64,7 @@ gcloud run deploy "$SERVICE" \
   --max-instances 1 \
   --memory 512Mi \
   --timeout 120 \
-  --set-secrets "MATILDA_API_KEY=matilda-api-key:latest,ACCESS_CODE=access-code:latest" \
+  --set-secrets "MATILDA_API_KEY=matilda-api-key:latest" \
   --set-env-vars "AUDITS_PER_HOUR_PER_IP=10,AUDITS_PER_DAY=100"
 
 URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"
