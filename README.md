@@ -1,5 +1,6 @@
 # AU Privacy Policy Auditor
 
+[Try it out](https://privacy-policy-checker-kuqoaf5pea-ts.a.run.app).
 A compliance check for Australian privacy policies, built on [Matilda](https://maincode.com/). Paste a link, and in about 15 seconds you see which Privacy Act requirements the policy covers, each backed by the exact sentences that prove it.
 
 ## The problem
