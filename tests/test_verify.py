@@ -176,3 +176,11 @@ def test_quote_with_regex_characters():
     passages = segment(snap)
     pid = passages[-1].id
     assert check_citation(pid, "$5 (plus GST) per request [if any].", passages).status == "verified"
+
+
+def test_missing_on_truncated_policy_needs_review(retail):
+    _, passages = retail
+    assessment = make("missing", []).model_copy(update={"truncated": True})
+    result = verify(assessment, passages)
+    assert result.final_verdict == "unsure"
+    assert "too long" in result.review_reason

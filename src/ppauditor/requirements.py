@@ -27,6 +27,9 @@ class Requirement:
     text: str
     guidance: str
     source: str
+    # Words that mark a passage as likely relevant. Used to pick passages when a
+    # policy is too long to send to Matilda in full.
+    keywords: tuple[str, ...] = ()
 
 
 REQUIREMENTS: tuple[Requirement, ...] = (
@@ -40,6 +43,23 @@ REQUIREMENTS: tuple[Requirement, ...] = (
             "partial: only vague wording such as 'information about you'."
         ),
         source=APPS_URL,
+        keywords=(
+            "collect",
+            "personal information",
+            "kinds",
+            "types",
+            "name",
+            "email",
+            "address",
+            "phone",
+            "date of birth",
+            "payment",
+            "sensitive",
+            "health",
+            "cookies",
+            "device",
+            "location",
+        ),
     ),
     Requirement(
         id="1.4(b)",
@@ -51,6 +71,22 @@ REQUIREMENTS: tuple[Requirement, ...] = (
             "and how it is held or stored. partial: covers only one of the two."
         ),
         source=APPS_URL,
+        keywords=(
+            "collect",
+            "hold",
+            "store",
+            "stored",
+            "storage",
+            "secure",
+            "security",
+            "directly from you",
+            "third part",
+            "cookies",
+            "forms",
+            "electronic",
+            "paper",
+            "retain",
+        ),
     ),
     Requirement(
         id="1.4(c)",
@@ -66,6 +102,18 @@ REQUIREMENTS: tuple[Requirement, ...] = (
             "or only in very general terms."
         ),
         source=APPS_URL,
+        keywords=(
+            "purpose",
+            "use your",
+            "we use",
+            "disclose",
+            "share",
+            "marketing",
+            "provide",
+            "why we",
+            "service",
+            "third part",
+        ),
     ),
     Requirement(
         id="1.4(d)",
@@ -80,6 +128,17 @@ REQUIREMENTS: tuple[Requirement, ...] = (
             "partial: covers only one, or gives no way to make the request."
         ),
         source=APPS_URL,
+        keywords=(
+            "access",
+            "correct",
+            "correction",
+            "update",
+            "request",
+            "inaccurate",
+            "out of date",
+            "privacy officer",
+            "contact us",
+        ),
     ),
     Requirement(
         id="1.4(e)",
@@ -98,6 +157,17 @@ REQUIREMENTS: tuple[Requirement, ...] = (
             "is at most partial."
         ),
         source=APPS_URL,
+        keywords=(
+            "complain",
+            "complaint",
+            "breach",
+            "oaic",
+            "information commissioner",
+            "privacy officer",
+            "dispute",
+            "resolve",
+            "contact us",
+        ),
     ),
     Requirement(
         id="1.4(f)",
@@ -112,6 +182,15 @@ REQUIREMENTS: tuple[Requirement, ...] = (
             "disclosure is likely."
         ),
         source=APPS_URL,
+        keywords=(
+            "overseas",
+            "outside australia",
+            "offshore",
+            "international",
+            "other countries",
+            "cross-border",
+            "cloud",
+        ),
     ),
     Requirement(
         id="1.4(g)",
@@ -128,6 +207,20 @@ REQUIREMENTS: tuple[Requirement, ...] = (
             "Use unsure if it is unclear whether overseas disclosure happens at all."
         ),
         source=APPS_URL,
+        keywords=(
+            "overseas",
+            "outside australia",
+            "countries",
+            "country",
+            "united states",
+            "usa",
+            "new zealand",
+            "singapore",
+            "india",
+            "philippines",
+            "europe",
+            "united kingdom",
+        ),
     ),
     Requirement(
         id="1.7",
@@ -148,6 +241,17 @@ REQUIREMENTS: tuple[Requirement, ...] = (
             "are made."
         ),
         source=ADM_URL,
+        keywords=(
+            "automated",
+            "automatically",
+            "computer program",
+            "algorithm",
+            "artificial intelligence",
+            "machine learning",
+            " ai ",
+            "profiling",
+            "decision",
+        ),
     ),
 )
 

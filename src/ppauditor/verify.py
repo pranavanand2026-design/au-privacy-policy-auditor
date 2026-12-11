@@ -12,6 +12,8 @@ Rules for the final verdict:
 - `unsure` from Matilda (or from a schema failure) goes to review as is.
 - `missing` that cites passages contradicts itself, so it becomes `unsure`.
 - `missing` with no citations is kept: a negative finding has nothing to quote.
+  The exception is a long policy that was only partly sent to Matilda: then
+  `missing` becomes `unsure`, because the answer may be in a passage left out.
 """
 
 from __future__ import annotations
@@ -135,6 +137,12 @@ def verify(assessment: Assessment, passages: list[Passage]) -> VerifiedAssessmen
             reason = f"{len(bad)} of {len(checks)} citations failed verification ({summary})."
     elif verdict.verdict == "missing" and checks:
         final, reason = "unsure", "'missing' given but passages were cited."
+    elif verdict.verdict == "missing" and assessment.truncated:
+        final = "unsure"
+        reason = (
+            "The policy was too long to send in full, and the passages sent did not cover "
+            "this, so it may be elsewhere in the policy."
+        )
 
     return VerifiedAssessment(
         assessment=assessment,

@@ -3,9 +3,9 @@
     uv run ppauditor serve            # then open http://127.0.0.1:8000
 
 Endpoints:
-- GET  /api/config        whether the server has a key, and the bundled sample policies
+- GET  /api/config        whether the server has a key, and whether an access code is needed
 - GET  /api/requirements  the checks the auditor knows
-- POST /api/ingest        policy in (URL, file or sample), numbered passages out; no Matilda call
+- POST /api/ingest        policy in (URL or file), numbered passages out; no Matilda call
 - POST /api/prompt        the exact prompt one requirement would send; free
 - POST /api/audit         run the chosen requirements through Matilda, verify every citation
 
@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import ipaddress
+import json
 import os
 import socket
 import time
@@ -40,13 +41,6 @@ from .segment import Passage, segment
 from .verify import verify
 
 MAX_PARALLEL_CALLS = 3
-
-# Fictional policies bundled with the app so anyone can try it in one click.
-SAMPLES = {
-    "retail": ("retail_policy.html", "Online shop (fictional)", "Covers most of APP 1.4"),
-    "clinic": ("clinic_policy.html", "Health clinic (fictional)", "Gaps, plus automated decisions"),
-    "gym": ("gym_policy.pdf", "Gym chain, PDF (fictional)", "Short policy with gaps"),
-}
 
 RunnerFactory = Callable[[str], AbstractAsyncContextManager[ObjectRunner]]
 
@@ -124,10 +118,24 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _error_details(response_text: str) -> str:
+    try:
+        body = json.loads(response_text)
+    except ValueError:
+        return response_text[:300] or "no details given."
+    details = body.get("error_details") or body.get("message") or body.get("error")
+    if isinstance(details, list):
+        details = "; ".join(str(d) for d in details)
+    return str(details)[:300]
+
+
 def _friendly(exc: AssessError) -> str:
     """Turn an SDK failure into a sentence a reviewer can act on."""
     cause = exc.__cause__
     status = getattr(cause, "status", None)
+    if status == 400:
+        detail = _error_details(getattr(cause, "response_text", ""))
+        return f"Matilda rejected the request: {detail}"
     if status in (401, 403):
         return "Matilda did not accept the API key. Check it and try again."
     if status == 429 or type(cause).__name__ == "QuotaExceededError":
@@ -163,17 +171,9 @@ def create_app(
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    async def load(
-        url: str | None, file: UploadFile | None, sample: str | None = None
-    ) -> tuple[Snapshot, list[Passage]]:
+    async def load(url: str | None, file: UploadFile | None) -> tuple[Snapshot, list[Passage]]:
         try:
-            if sample:
-                if sample not in SAMPLES:
-                    raise IngestError(f"Unknown sample {sample!r}.")
-                name = SAMPLES[sample][0]
-                raw = resources.files("ppauditor.static").joinpath("samples", name).read_bytes()
-                snapshot = build_snapshot(raw, f"sample: {name}", PurePath(name).suffix)
-            elif file is not None and file.filename:
+            if file is not None and file.filename:
                 raw = await file.read(MAX_BYTES + 1)
                 if len(raw) > MAX_BYTES:
                     raise IngestError("File is larger than 10 MB.")
@@ -197,7 +197,6 @@ def create_app(
         return {
             "has_server_key": bool(os.environ.get("MATILDA_API_KEY", "").strip()),
             "requires_access_code": bool(access_code()),
-            "samples": [{"id": k, "name": v[1], "note": v[2]} for k, v in SAMPLES.items()],
         }
 
     @app.get("/api/requirements")
@@ -217,9 +216,8 @@ def create_app(
     async def ingest_policy(
         url: Annotated[str | None, Form()] = None,
         file: Annotated[UploadFile | None, File()] = None,
-        sample: Annotated[str | None, Form()] = None,
     ) -> dict[str, Any]:
-        snapshot, passages = await load(url, file, sample)
+        snapshot, passages = await load(url, file)
         return {
             "snapshot": _snapshot_json(snapshot),
             "text": snapshot.text,
@@ -231,13 +229,12 @@ def create_app(
         requirement: Annotated[str, Form()],
         url: Annotated[str | None, Form()] = None,
         file: Annotated[UploadFile | None, File()] = None,
-        sample: Annotated[str | None, Form()] = None,
     ) -> dict[str, str]:
         try:
             req = get_requirement(requirement)
         except KeyError as exc:
             raise HTTPException(status_code=422, detail=exc.args[0]) from exc
-        _, passages = await load(url, file, sample)
+        _, passages = await load(url, file)
         return {"requirement": req.id, "prompt": build_prompt(req, passages)}
 
     @app.post("/api/audit")
@@ -246,7 +243,6 @@ def create_app(
         requirements: Annotated[
             str, Form(description="Comma-separated requirement IDs, or 'all'")
         ] = "all",
-        sample: Annotated[str | None, Form()] = None,
         url: Annotated[str | None, Form()] = None,
         file: Annotated[UploadFile | None, File()] = None,
         api_key: Annotated[str | None, Form()] = None,
@@ -281,7 +277,7 @@ def create_app(
             if refusal:
                 raise HTTPException(status_code=429, detail=refusal)
 
-        snapshot, passages = await load(url, file, sample)
+        snapshot, passages = await load(url, file)
         limit = asyncio.Semaphore(MAX_PARALLEL_CALLS)
 
         async with runner_factory(key) as runner:
